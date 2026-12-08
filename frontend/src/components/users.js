@@ -9,10 +9,17 @@ import {
   FiMail,
   FiCalendar,
   FiX,
+  FiPower,
+  FiRefreshCw,
 } from "react-icons/fi";
 import api from "../hooks/api";
 import UserForm from "./forms/user-form";
 import Swal from "sweetalert2";
+
+const swalTheme = {
+  backdrop: "rgba(25, 37, 108, 0.35)",
+  confirmButtonColor: "#19256c",
+};
 
 const emptyUserForm = {
   id: "",
@@ -31,6 +38,7 @@ const Users = () => {
   const [userdata, setUserdata] = useState(emptyUserForm);
   const [isEdit, setIsEdit] = useState(false);
   const [enseignants, setEnseignants] = useState([]);
+  const [actionLoadingId, setActionLoadingId] = useState(null);
 
   const loadTeacher = () => {
     api
@@ -82,6 +90,7 @@ const Users = () => {
         setShowModal(false);
         setUserdata(emptyUserForm);
         Swal.fire({
+          ...swalTheme,
           title: "Succès",
           text: "Utilisateur créé avec succès.",
           icon: "success",
@@ -93,12 +102,97 @@ const Users = () => {
       .catch((err) => {
         console.error("Erreur lors de la création de l'utilisateur:", err);
         Swal.fire({
+          ...swalTheme,
           title: "Erreur",
           text: "Une erreur est survenue lors de la création de l'utilisateur.",
           icon: "error",
           confirmButtonText: "OK",
         });
       });
+  };
+
+  // Active ou désactive un compte utilisateur
+  const handleToggleStatus = (u) => {
+    const isActive = u.status === "Actif";
+    const nextActive = !isActive;
+    setActionLoadingId(u.id);
+    api
+      .put(`user/${u.id}/status`, { active: nextActive })
+      .then(() => {
+        setUsersList((prev) =>
+          prev.map((item) =>
+            item.id === u.id
+              ? { ...item, status: nextActive ? "Actif" : "Inactif" }
+              : item,
+          ),
+        );
+        Swal.fire({
+          ...swalTheme,
+          title: nextActive ? "Compte activé" : "Compte désactivé",
+          text: nextActive
+            ? "Le compte utilisateur a été activé."
+            : "Le compte utilisateur a été désactivé.",
+          icon: "success",
+          confirmButtonText: "OK",
+        });
+      })
+      .catch((err) => {
+        console.error("Erreur lors du changement de statut:", err);
+        Swal.fire({
+          ...swalTheme,
+          title: "Erreur",
+          text: "Impossible de modifier le statut du compte.",
+          icon: "error",
+          confirmButtonText: "OK",
+        });
+      })
+      .finally(() => setActionLoadingId(null));
+  };
+
+  // Supprime un compte utilisateur (soft delete)
+  const handleDelete = (u) => {
+    const isTeacher = (u.role || "").toLowerCase().includes("enseignant");
+    Swal.fire({
+      backdrop: swalTheme.backdrop,
+      title: "Supprimer le compte",
+      text: `Voulez-vous supprimer le compte de ${
+        `${u.prenom || ""} ${u.nom || ""}`.trim() ||
+        u.email ||
+        "cet utilisateur"
+      } ?`,
+      icon: "warning",
+      showCancelButton: true,
+      confirmButtonColor: "#e11d48",
+      cancelButtonColor: "#64748b",
+      confirmButtonText: "Supprimer",
+      cancelButtonText: "Annuler",
+    }).then((result) => {
+      if (!result.isConfirmed) return;
+      setActionLoadingId(u.id);
+      api
+        .delete(isTeacher ? `user/teacher/${u.id}` : `user/${u.id}`)
+        .then(() => {
+          setUsersList((prev) => prev.filter((item) => item.id !== u.id));
+          Swal.fire({
+            ...swalTheme,
+            title: "Compte supprimé",
+            text: "Le compte utilisateur a été supprimé.",
+            icon: "success",
+            confirmButtonText: "OK",
+          });
+        })
+        .catch((err) => {
+          console.error("Erreur lors de la suppression du compte:", err);
+          Swal.fire({
+            ...swalTheme,
+            title: "Erreur",
+            text: "Impossible de supprimer le compte.",
+            icon: "error",
+            confirmButtonText: "OK",
+          });
+        })
+        .finally(() => setActionLoadingId(null));
+    });
   };
 
   // Filtrage dynamique des utilisateurs selon la recherche
@@ -119,28 +213,90 @@ const Users = () => {
   const getRoleBadgeStyle = (role) => {
     const normalized = (role || "").toLowerCase();
     if (normalized.includes("admin")) {
-      return "bg-indigo-50 text-ift-primary border border-indigo-200/70";
+      return {
+        backgroundColor: "rgba(222, 164, 0, 0.14)",
+        color: "#19256c",
+        borderColor: "rgba(222, 164, 0, 0.45)",
+      };
     }
     if (normalized.includes("secr")) {
-      return "bg-sky-50 text-sky-700 border border-sky-200/70";
+      return {
+        backgroundColor: "#f5f7fc",
+        color: "#19256c",
+        borderColor: "#cbd5e1",
+      };
     }
-    return "bg-slate-100 text-slate-600 border border-slate-200/70";
+    return {
+      backgroundColor: "#f8fafc",
+      color: "#475569",
+      borderColor: "#e2e8f0",
+    };
+  };
+
+  const getStatusMeta = (status) => {
+    if (status === "Actif") {
+      return {
+        label: "Actif",
+        badgeClass:
+          "bg-emerald-50 text-emerald-700 border border-emerald-200/80",
+        dotClass: "bg-emerald-500",
+      };
+    }
+    if (status === "Inactif") {
+      return {
+        label: "Inactif",
+        badgeClass: "bg-rose-50 text-rose-700 border border-rose-200/80",
+        dotClass: "bg-rose-500",
+      };
+    }
+    return {
+      label: status || "En attente",
+      badgeStyle: {
+        backgroundColor: "rgba(222, 164, 0, 0.14)",
+        color: "#926b00",
+        borderColor: "rgba(222, 164, 0, 0.4)",
+      },
+      dotStyle: { backgroundColor: "#dea400" },
+    };
   };
 
   return (
-    <div className="users-container min-h-screen p-5 sm:p-6 md:p-8 bg-slate-50/70 font-sans">
+    <div
+      style={{ backgroundColor: "#f5f7fc" }}
+      className="users-container min-h-screen p-5 sm:p-6 md:p-8 font-sans"
+    >
       {/* En-tête avec titre, barre de recherche et bouton d'ajout */}
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-ift-white p-6 rounded-2xl shadow-xs border-b-2 border-ift-primary mb-6">
+      <div
+        style={{
+          backgroundColor: "#ffffff",
+          borderColor: "#e2e8f0",
+          borderBottomColor: "#19256c",
+        }}
+        className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 p-6 rounded-2xl shadow-sm border border-b-2 mb-6"
+      >
         <div className="flex items-start sm:items-center gap-4">
-          <div className="w-12 h-12 rounded-2xl bg-ift-primary text-ift-white flex items-center justify-center shrink-0 shadow-xs">
-            <FiUsers className="w-5 h-5" />
+          <div
+            style={{ backgroundColor: "#19256c", color: "#ffffff" }}
+            className="w-12 h-12 rounded-2xl flex items-center justify-center shrink-0 shadow-xs"
+          >
+            <FiUsers style={{ color: "#dea400" }} className="w-5 h-5" />
           </div>
           <div>
             <div className="flex flex-wrap items-center gap-2.5">
-              <h2 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight">
+              <h2
+                style={{ color: "#19256c" }}
+                className="text-xl sm:text-2xl font-bold tracking-tight"
+              >
                 Gestion des utilisateurs
               </h2>
-              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-indigo-50 text-ift-primary border border-indigo-100">
+              <span
+                style={{
+                  backgroundColor: "#f5f7fc",
+                  color: "#19256c",
+                  borderColor: "#e2e8f0",
+                }}
+                className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold border"
+              >
                 {loading
                   ? "…"
                   : `${filteredUsers.length} ${
@@ -165,14 +321,19 @@ const Users = () => {
               type="search"
               value={searchField}
               onChange={(e) => setSearchField(e.target.value)}
-              className="w-full border border-slate-200 bg-slate-50/50 hover:bg-white focus:bg-white ps-10 pe-9 py-2.5 text-sm text-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all placeholder-slate-400"
+              style={{
+                backgroundColor: "#f5f7fc",
+                borderColor: "#e2e8f0",
+                color: "#19256c",
+              }}
+              className="w-full border hover:bg-white focus:bg-white ps-10 pe-9 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] transition-all placeholder-slate-400"
               placeholder="Nom, email, rôle..."
             />
             {searchField && (
               <button
                 type="button"
                 onClick={() => setSearchField("")}
-                className="absolute inset-y-0 end-0 flex items-center pe-3 text-slate-400 hover:text-slate-600 cursor-pointer"
+                className="absolute inset-y-0 end-0 flex items-center pe-3 text-slate-400 hover:text-[#19256c] cursor-pointer"
                 title="Effacer la recherche"
               >
                 <FiX className="w-4 h-4" />
@@ -184,9 +345,10 @@ const Users = () => {
           <button
             type="button"
             onClick={openAddModal}
-            className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl bg-ift-primary hover:opacity-95 px-4 py-2.5 text-sm font-semibold text-ift-white shadow-sm transition-all active:scale-[0.98] cursor-pointer shrink-0"
+            style={{ backgroundColor: "#19256c", color: "#ffffff" }}
+            className="w-full sm:w-auto flex items-center justify-center gap-2 rounded-xl hover:opacity-95 px-4 py-2.5 text-sm font-semibold shadow-md shadow-[#19256c]/15 transition-all active:scale-[0.98] cursor-pointer shrink-0"
           >
-            <FiPlus className="w-4 h-4" />
+            <FiPlus style={{ color: "#dea400" }} className="w-4 h-4" />
             <span>Nouvel utilisateur</span>
           </button>
         </div>
@@ -204,11 +366,21 @@ const Users = () => {
       )}
 
       {/* Tableau des utilisateurs */}
-      <div className="bg-ift-white rounded-2xl shadow-xs border border-slate-200/80 overflow-hidden">
+      <div
+        style={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0" }}
+        className="rounded-2xl shadow-sm border overflow-hidden"
+      >
         <div className="overflow-x-auto">
           <div className="max-h-[700px] overflow-y-auto">
             <table className="min-w-full text-left border-collapse">
-              <thead className="bg-slate-50/90 text-slate-500 font-bold text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b border-slate-200/70">
+              <thead
+                style={{
+                  backgroundColor: "#f5f7fc",
+                  color: "#19256c",
+                  borderColor: "#e2e8f0",
+                }}
+                className="font-bold text-[11px] uppercase tracking-wider sticky top-0 z-10 border-b"
+              >
                 <tr>
                   <th className="px-6 py-3.5">Utilisateur</th>
                   <th className="px-6 py-3.5">Création</th>
@@ -227,26 +399,33 @@ const Users = () => {
                 ) : filteredUsers.length > 0 ? (
                   filteredUsers.map((u, index) => {
                     const isActive = u.status === "Actif";
+                    const statusMeta = getStatusMeta(u.status);
+                    const displayName =
+                      `${u.prenom || ""} ${u.nom || ""}`.trim() || "U";
+
                     return (
                       <tr
                         key={u.id || index}
-                        className="hover:bg-indigo-50/25 transition-colors group"
+                        className="hover:bg-[#f5f7fc]/80 transition-colors group"
                       >
                         <td className="px-6 py-4">
                           <div className="flex items-center gap-3.5">
                             <img
-                              className="h-11 w-11 rounded-xl object-cover border border-slate-200 bg-indigo-50 shrink-0"
+                              style={{ borderColor: "#e2e8f0" }}
+                              className="h-11 w-11 rounded-xl object-cover border bg-[#f5f7fc] shrink-0"
                               src={
                                 u.photo ||
                                 `https://ui-avatars.com/api/?name=${encodeURIComponent(
-                                  `${u.prenom || ""} ${u.nom || ""}`.trim() ||
-                                    "U",
-                                )}&background=6366f1&color=fff`
+                                  displayName,
+                                )}&background=19256c&color=dea400&bold=true`
                               }
-                              alt={`${u.prenom || ""} ${u.nom || ""}`.trim()}
+                              alt={displayName}
                             />
                             <div>
-                              <div className="font-bold text-slate-900 leading-snug">
+                              <div
+                                style={{ color: "#19256c" }}
+                                className="font-bold leading-snug"
+                              >
                                 <span className="uppercase">{u.nom || ""}</span>{" "}
                                 <span className="font-medium capitalize text-slate-700">
                                   {u.prenom || ""}
@@ -254,9 +433,8 @@ const Users = () => {
                               </div>
                               <div className="mt-1 flex items-center gap-2">
                                 <span
-                                  className={`inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md ${getRoleBadgeStyle(
-                                    u.role,
-                                  )}`}
+                                  style={getRoleBadgeStyle(u.role)}
+                                  className="inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-md border"
                                 >
                                   {u.role || "Enseignant"}
                                 </span>
@@ -279,18 +457,18 @@ const Users = () => {
 
                         <td className="px-6 py-4">
                           <span
+                            style={statusMeta.badgeStyle}
                             className={`px-2.5 py-1 inline-flex items-center gap-1.5 text-xs font-semibold rounded-full ${
-                              isActive
-                                ? "bg-emerald-50 text-emerald-700 border border-emerald-200/80"
-                                : "bg-amber-50 text-amber-700 border border-amber-200/80"
+                              statusMeta.badgeClass || "border"
                             }`}
                           >
                             <span
+                              style={statusMeta.dotStyle}
                               className={`w-1.5 h-1.5 rounded-full ${
-                                isActive ? "bg-emerald-500" : "bg-amber-500"
+                                statusMeta.dotClass || ""
                               }`}
                             />
-                            {u.status || "En attente"}
+                            {statusMeta.label}
                           </span>
                         </td>
 
@@ -298,7 +476,8 @@ const Users = () => {
                           {u.email ? (
                             <a
                               href={`mailto:${u.email}`}
-                              className="inline-flex items-center gap-1.5 text-ift-primary hover:underline"
+                              style={{ color: "#19256c" }}
+                              className="inline-flex items-center gap-1.5 hover:underline"
                             >
                               <FiMail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
                               <span>{u.email}</span>
@@ -316,14 +495,37 @@ const Users = () => {
                             <button
                               type="button"
                               title="Modifier"
-                              className="p-2 rounded-lg text-slate-500 hover:bg-indigo-50 hover:text-ift-primary transition-colors cursor-pointer"
+                              className="p-2 rounded-lg text-slate-500 hover:bg-[#f5f7fc] hover:text-[#19256c] transition-colors cursor-pointer"
                             >
                               <FiEdit2 className="w-4 h-4" />
                             </button>
                             <button
                               type="button"
+                              title={
+                                isActive
+                                  ? "Désactiver le compte"
+                                  : "Activer le compte"
+                              }
+                              disabled={actionLoadingId === u.id}
+                              onClick={() => handleToggleStatus(u)}
+                              className={`p-2 rounded-lg transition-colors cursor-pointer disabled:opacity-50 ${
+                                isActive
+                                  ? "text-amber-600 hover:bg-amber-50"
+                                  : "text-emerald-600 hover:bg-emerald-50"
+                              }`}
+                            >
+                              {actionLoadingId === u.id ? (
+                                <FiRefreshCw className="w-4 h-4 animate-spin" />
+                              ) : (
+                                <FiPower className="w-4 h-4" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
                               title="Supprimer"
-                              className="p-2 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer"
+                              disabled={actionLoadingId === u.id}
+                              onClick={() => handleDelete(u)}
+                              className="p-2 rounded-lg text-slate-500 hover:bg-rose-50 hover:text-rose-600 transition-colors cursor-pointer disabled:opacity-50"
                             >
                               <FiTrash2 className="w-4 h-4" />
                             </button>
@@ -344,7 +546,8 @@ const Users = () => {
                           <button
                             type="button"
                             onClick={() => setSearchField("")}
-                            className="mt-1 text-xs font-semibold text-ift-primary hover:underline cursor-pointer"
+                            style={{ color: "#19256c" }}
+                            className="mt-1 text-xs font-semibold hover:underline cursor-pointer"
                           >
                             Réinitialiser la recherche
                           </button>

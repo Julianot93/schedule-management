@@ -30,6 +30,11 @@ public class AppDbContext : DbContext
     public DbSet<MatiereMention> MatiereMentions => Set<MatiereMention>();
     public DbSet<MatiereNiveau> MatiereNiveaux => Set<MatiereNiveau>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
+    public DbSet<Publication> Publications => Set<Publication>();
+    public DbSet<Notification> Notifications => Set<Notification>();
+    public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
+    public DbSet<Etudiant> Etudiants => Set<Etudiant>();
+    public DbSet<CodeAccesEtudiant> CodesAccesEtudiants => Set<CodeAccesEtudiant>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -63,7 +68,8 @@ public class AppDbContext : DbContext
             .HasDiscriminator<string>("typeUtilisateur")
             .HasValue<Administrateur>("Administrateur")
             .HasValue<Responsable>("Responsable")
-            .HasValue<Enseignant>("Enseignant");
+            .HasValue<Enseignant>("Enseignant")
+            .HasValue<Etudiant>("Etudiant");
 
         modelBuilder.Entity<Authentification>()
             .HasOne(a => a.utilisateur)
@@ -179,6 +185,43 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<Message>().HasQueryFilter(m => !m.IsDeleted);
         modelBuilder.Entity<CalendrierAcademique>().HasQueryFilter(c => !c.IsDeleted);
         modelBuilder.Entity<Activite>().HasQueryFilter(a => !a.IsDeleted);
-        
+        modelBuilder.Entity<Publication>().HasQueryFilter(p => !p.IsDeleted);
+        modelBuilder.Entity<Notification>().HasQueryFilter(n => !n.IsDeleted);
+
+        modelBuilder.Entity<PushSubscription>()
+            .HasOne(p => p.mention)
+            .WithMany()
+            .HasForeignKey(p => p.mentionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<PushSubscription>()
+            .HasOne(p => p.niveau)
+            .WithMany()
+            .HasForeignKey(p => p.niveauId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<CodeAccesEtudiant>()
+            .HasOne(c => c.mention)
+            .WithMany()
+            .HasForeignKey(c => c.mentionId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<CodeAccesEtudiant>()
+            .HasOne(c => c.niveau)
+            .WithMany()
+            .HasForeignKey(c => c.niveauId)
+            .OnDelete(DeleteBehavior.Restrict);
+
+        modelBuilder.Entity<Etudiant>()
+            .HasOne(e => e.mention)
+            .WithMany()
+            .HasForeignKey(e => e.mentionId)
+            .OnDelete(DeleteBehavior.SetNull);
+
+        modelBuilder.Entity<Etudiant>()
+            .HasOne(e => e.niveau)
+            .WithMany()
+            .HasForeignKey(e => e.niveauId)
+            .OnDelete(DeleteBehavior.SetNull);
     }
 }

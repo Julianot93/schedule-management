@@ -1,26 +1,49 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Swal from "sweetalert2";
 import { Link, useLocation } from "react-router-dom";
 import api from "../../hooks/api";
-import Logo from "../../assets/calendar.png";
 import Office from "../../assets/espace-de-travail.png";
-import { Mail, Lock, ArrowLeft, Info } from "lucide-react";
+import {
+  Mail,
+  Lock,
+  ArrowLeft,
+  Info,
+  ShieldCheck,
+  Eye,
+  EyeOff,
+  RotateCw,
+  CheckCircle2,
+} from "lucide-react";
 
 const swalTheme = {
   backdrop: "rgba(25, 37, 108, 0.35)",
   confirmButtonColor: "#19256c",
 };
 
+const CODE_LENGTH = 6;
+
 export default function ForgotPassword() {
   const [form, setForm] = useState({
     email: "",
+    code: "",
+    token: "",
     password: "",
     confirmPassword: "",
   });
-  const [emailVerified, setEmailVerified] = useState(false);
+  const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
+  const [step, setStep] = useState("email"); // "email" | "code" | "password"
   const [loading, setLoading] = useState(false);
+  const [verifyingCode, setVerifyingCode] = useState(false);
+  const [codeValid, setCodeValid] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [cooldown, setCooldown] = useState(45);
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [isFirstLogin, setIsFirstLogin] = useState(false);
 
+  const inputsRef = useRef([]);
+  const lastAttemptedCodeRef = useRef("");
+  const transitionTimeoutRef = useRef(null);
   const location = useLocation();
 
   useEffect(() => {
@@ -33,11 +56,28 @@ export default function ForgotPassword() {
       : "Réinitialisation - SchedConnect";
   }, [location]);
 
+  useEffect(() => {
+    if (step !== "code" || cooldown <= 0) return;
+    const timer = setInterval(() => {
+      setCooldown((prev) => (prev > 0 ? prev - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [step, cooldown]);
+
+  useEffect(() => {
+    return () => {
+      if (transitionTimeoutRef.current) {
+        clearTimeout(transitionTimeoutRef.current);
+      }
+    };
+  }, []);
+
   const handleChange = (e) => {
     setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
   };
 
-  const handleVerifyEmail = async (e) => {
+  // --- ÉTAPE 1 : Envoi du code par email ---
+  const handleSendCode = async (e) => {
     e.preventDefault();
 
     if (!form.email) {
@@ -63,27 +103,17 @@ export default function ForgotPassword() {
 
     setLoading(true);
     try {
-      const response = await api.post("/auth/verify-email", {
+      const response = await api.post("user/auth/send-code", {
         email: form.email,
       });
 
       if (response.data.success) {
-        setEmailVerified(true);
-        if (isFirstLogin) {
-          Swal.fire({
-            ...swalTheme,
-            icon: "success",
-            title: "Email vérifié",
-            text: "Bienvenue ! Veuillez créer votre mot de passe pour activer votre compte.",
-          });
-        } else {
-          Swal.fire({
-            ...swalTheme,
-            icon: "success",
-            title: "Email vérifié",
-            text: `Ravis de vous voir ${response.data.user?.name || ""}, vous pouvez maintenant réinitialiser votre mot de passe.`,
-          });
-        }
+        lastAttemptedCodeRef.current = "";
+        setCodeValid(false);
+        setDigits(Array(CODE_LENGTH).fill(""));
+        setForm((prev) => ({ ...prev, code: "", token: "" }));
+        setCooldown(45);
+        setStep("code");
       } else {
         Swal.fire({
           ...swalTheme,
@@ -95,13 +125,12 @@ export default function ForgotPassword() {
         });
       }
     } catch (error) {
-      let errorMessage = "Erreur lors de la vérification de l'email";
+      let errorMessage = "Erreur lors de l'envoi du code.";
       if (error.response?.status === 404) {
         errorMessage = "Cet email n'existe pas dans notre système.";
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
-
       Swal.fire({
         ...swalTheme,
         icon: "error",
@@ -113,7 +142,240 @@ export default function ForgotPassword() {
     }
   };
 
-  const handleResetPassword = async (e) => {
+  const handleResendCode = async () => {
+    if (cooldown > 0 || loading || verifyingCode || resending) return;
+    setResending(true);
+    try {
+      const response = await api.post("user/auth/send-code", {
+        email: form.email,
+      });
+      if (response.data.success) {
+        lastAttemptedCodeRef.current = "";
+        setCodeValid(false);
+        setDigits(Array(CODE_LENGTH).fill(""));
+        setForm((prev) => ({ ...prev, code: "", token: "" }));
+        setCooldown(45);
+        inputsRef.current[0]?.focus();
+        Swal.fire({
+          ...swalTheme,
+          icon: "success",
+          title: "Code renvoyé",
+          text: "Un nouveau code a été envoyé à votre adresse email.",
+        });
+      } else {
+        Swal.fire({
+          ...swalTheme,
+          icon: "error",
+          title: "Erreur",
+          text: response.data.message || "Impossible de renvoyer le code.",
+        });
+      }
+    } catch (error) {
+      Swal.fire({
+        ...swalTheme,
+        icon: "error",
+        title: "Erreur",
+        text: error.response?.data?.message || "Erreur lors du renvoi du code.",
+      });
+    } finally {
+      setResending(false);
+    }
+  };
+
+  const handleVerifyEmail = async (e) => {
+    e.preventDefault();
+
+    if (!form.email) {
+      Swal.fire({
+        ...swalTheme,
+        icon: "error",
+        title: "Erreur",
+        text: "Veuillez saisir votre email !",
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const response = await api.post("user/auth/verify", {
+        email: form.email,
+      });
+
+      if (response.data.success) {
+        setStep("password");
+        Swal.fire({
+          ...swalTheme,
+          icon: "success",
+          title: "Email vérifié",
+          text: "Vous pouvez maintenant réinitialiser votre mot de passe.",
+        });
+      } else {
+        Swal.fire({
+          ...swalTheme,
+          icon: "error",
+          title: "Email non trouvé",
+          text:
+            response.data.message ||
+            "Cet email n'existe pas dans notre système.",
+        });
+      }
+    } catch (error) {
+      let errorMessage = "Erreur lors de la vérification de l'email.";
+      if (error.response?.status === 404)
+        errorMessage = "Cet email n'existe pas dans notre système.";
+      else if (error.response?.data?.message)
+        errorMessage = error.response.data.message;
+      Swal.fire({
+        ...swalTheme,
+        icon: "error",
+        title: "Erreur",
+        text: errorMessage,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  // --- ÉTAPE 2 : Vérification automatique ou manuelle du code à 6 chiffres ---
+  const verifyCodeValue = useCallback(
+    async (codeToVerify) => {
+      if (!codeToVerify || codeToVerify.length !== CODE_LENGTH) {
+        Swal.fire({
+          ...swalTheme,
+          icon: "error",
+          title: "Code incomplet",
+          text: "Le code doit contenir 6 chiffres.",
+        });
+        return;
+      }
+
+      setVerifyingCode(true);
+      setCodeValid(false);
+      try {
+        const response = await api.post("user/auth/verify-code", {
+          email: form.email,
+          code: codeToVerify,
+          verifyOnly: true,
+        });
+
+        console.log("Response from verify-code:", response);
+
+        if (response.data.success) {
+          const returnedToken =
+            response.data.activationToken || response.data.token || "";
+
+          setCodeValid(true);
+          setForm((prev) => ({
+            ...prev,
+            code: codeToVerify,
+            token: returnedToken,
+            password: "",
+            confirmPassword: "",
+          }));
+
+          if (transitionTimeoutRef.current) {
+            clearTimeout(transitionTimeoutRef.current);
+          }
+          transitionTimeoutRef.current = setTimeout(() => {
+            setStep("password");
+          }, 550);
+        } else {
+          setCodeValid(false);
+          Swal.fire({
+            ...swalTheme,
+            icon: "error",
+            title: "Code invalide",
+            text:
+              response.data.message ||
+              "Code de vérification invalide ou expiré.",
+          });
+        }
+      } catch (error) {
+        setCodeValid(false);
+        let errorMessage = "Code de vérification invalide ou expiré.";
+        if (error.response?.data?.message)
+          errorMessage = error.response.data.message;
+        Swal.fire({
+          ...swalTheme,
+          icon: "error",
+          title: "Erreur",
+          text: errorMessage,
+        });
+      } finally {
+        setVerifyingCode(false);
+      }
+    },
+    [form.email],
+  );
+
+  const handleVerifyCode = async (e) => {
+    e.preventDefault();
+    const code = digits.join("");
+    lastAttemptedCodeRef.current = code;
+    await verifyCodeValue(code);
+  };
+
+  // Déclenche automatiquement la vérification dès que les 6 chiffres sont remplis
+  useEffect(() => {
+    if (step !== "code" || codeValid || verifyingCode || resending) return;
+    const joined = digits.join("");
+    if (
+      joined.length === CODE_LENGTH &&
+      lastAttemptedCodeRef.current !== joined
+    ) {
+      lastAttemptedCodeRef.current = joined;
+      verifyCodeValue(joined);
+    }
+  }, [digits, step, codeValid, verifyingCode, resending, verifyCodeValue]);
+
+  const updateDigitsAndCode = (nextDigits) => {
+    if (codeValid) setCodeValid(false);
+    const joined = nextDigits.join("");
+    if (joined.length < CODE_LENGTH) {
+      lastAttemptedCodeRef.current = "";
+    }
+    setDigits(nextDigits);
+    setForm((prev) => ({ ...prev, code: joined }));
+  };
+
+  const handleDigitChange = (index, value) => {
+    const clean = value.replace(/\D/g, "");
+    if (!clean) {
+      const next = [...digits];
+      next[index] = "";
+      updateDigitsAndCode(next);
+      return;
+    }
+
+    if (clean.length > 1) {
+      const pasted = clean.slice(0, CODE_LENGTH).split("");
+      const next = Array(CODE_LENGTH).fill("");
+      pasted.forEach((char, idx) => {
+        next[idx] = char;
+      });
+      updateDigitsAndCode(next);
+      const focusIdx = Math.min(pasted.length, CODE_LENGTH - 1);
+      inputsRef.current[focusIdx]?.focus();
+      return;
+    }
+
+    const next = [...digits];
+    next[index] = clean;
+    updateDigitsAndCode(next);
+
+    if (index < CODE_LENGTH - 1) {
+      inputsRef.current[index + 1]?.focus();
+    }
+  };
+
+  const handleKeyDown = (index, e) => {
+    if (e.key === "Backspace" && !digits[index] && index > 0) {
+      inputsRef.current[index - 1]?.focus();
+    }
+  };
+
+  // --- ÉTAPE 3 : Soumission du mot de passe après code validé ---
+  const handleSubmitPassword = async (e) => {
     e.preventDefault();
 
     if (!form.password || form.password.length < 6) {
@@ -136,50 +398,51 @@ export default function ForgotPassword() {
       return;
     }
 
+    if (!form.token) {
+      Swal.fire({
+        ...swalTheme,
+        icon: "error",
+        title: "Erreur",
+        text: "Session expirée. Veuillez recommencer depuis le début.",
+      });
+      setStep("email");
+      return;
+    }
+
     setLoading(true);
     try {
-      const response = await api.post("/auth/reset-password", {
+      const response = await api.post("user/auth/verify-code", {
         email: form.email,
+        code: form.code,
         password: form.password,
-        password_confirmation: form.confirmPassword,
+        passwordConfirmation: form.confirmPassword,
+        activationToken: form.token,
       });
 
       if (response.data.success) {
-        if (isFirstLogin) {
-          Swal.fire({
-            ...swalTheme,
-            icon: "success",
-            title: "Compte activé !",
-            text: "Votre compte a été activé avec succès. Vous pouvez maintenant vous connecter.",
-          }).then(() => {
-            window.location.href = "/login";
-          });
-        } else {
-          Swal.fire({
-            ...swalTheme,
-            icon: "success",
-            title: "Succès",
-            text: "Votre mot de passe a été réinitialisé avec succès !",
-          }).then(() => {
-            window.location.href = "/login";
-          });
-        }
+        Swal.fire({
+          ...swalTheme,
+          icon: "success",
+          title: isFirstLogin ? "Compte activé !" : "Mot de passe mis à jour",
+          text: isFirstLogin
+            ? "Votre mot de passe a été défini et votre compte est activé. Vous pouvez maintenant vous connecter."
+            : "Votre mot de passe a été modifié avec succès !",
+        }).then(() => {
+          window.location.href = "/login";
+        });
       } else {
         Swal.fire({
           ...swalTheme,
           icon: "error",
           title: "Erreur",
-          text: response.data.message || "Erreur lors de la réinitialisation",
+          text:
+            response.data.message || "Impossible de modifier le mot de passe.",
         });
       }
     } catch (error) {
-      let errorMessage = "Erreur lors de la réinitialisation";
-      if (error.response?.data?.message) {
+      let errorMessage = "Erreur lors de la modification du mot de passe.";
+      if (error.response?.data?.message)
         errorMessage = error.response.data.message;
-      } else if (error.response?.data?.errors) {
-        const errors = Object.values(error.response.data.errors).flat();
-        errorMessage = errors.join(", ");
-      }
 
       Swal.fire({
         ...swalTheme,
@@ -192,9 +455,37 @@ export default function ForgotPassword() {
     }
   };
 
+  const resetAllToEmail = () => {
+    if (transitionTimeoutRef.current) {
+      clearTimeout(transitionTimeoutRef.current);
+    }
+    lastAttemptedCodeRef.current = "";
+    setCodeValid(false);
+    setStep("email");
+    setDigits(Array(CODE_LENGTH).fill(""));
+    setForm({
+      email: "",
+      code: "",
+      token: "",
+      password: "",
+      confirmPassword: "",
+    });
+  };
+
   const pageTitle = isFirstLogin
     ? "Activation de compte"
     : "Réinitialisation du mot de passe";
+
+  const inputStyle = {
+    backgroundColor: "#f5f7fc",
+    borderColor: "#e2e8f0",
+    color: "#19256c",
+  };
+
+  const inputClass =
+    "border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all";
+
+  const isCodeBusy = verifyingCode || resending || codeValid;
 
   return (
     <div
@@ -220,16 +511,17 @@ export default function ForgotPassword() {
               >
                 Sched<span style={{ color: "#dea400" }}>Connect</span>
               </span>
-              <h2
-                style={{ color: "#64748b" }}
-                className="text-sm mt-1.5"
-              >
+              <h2 style={{ color: "#64748b" }} className="text-sm mt-1.5">
                 {pageTitle}
               </h2>
             </div>
 
-            {!emailVerified ? (
-              <form onSubmit={handleVerifyEmail} className="space-y-4">
+            {/* 1. Email */}
+            {step === "email" && (
+              <form
+                onSubmit={isFirstLogin ? handleSendCode : handleVerifyEmail}
+                className="space-y-4"
+              >
                 <div>
                   <label
                     style={{ color: "#19256c" }}
@@ -250,22 +542,15 @@ export default function ForgotPassword() {
                       value={form.email}
                       onChange={handleChange}
                       required
-                      style={{
-                        backgroundColor: "#f5f7fc",
-                        borderColor: "#e2e8f0",
-                        color: "#19256c",
-                      }}
-                      className="border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all"
+                      style={inputStyle}
+                      className={inputClass}
                       placeholder="exemple@gmail.com"
                     />
                   </div>
                 </div>
 
                 <div
-                  style={{
-                    backgroundColor: "#f5f7fc",
-                    borderColor: "#e2e8f0",
-                  }}
+                  style={{ backgroundColor: "#f5f7fc", borderColor: "#e2e8f0" }}
                   className="p-3.5 border rounded-2xl flex items-start gap-2.5"
                 >
                   <Info
@@ -280,7 +565,7 @@ export default function ForgotPassword() {
                       Information :{" "}
                     </span>
                     {isFirstLogin
-                      ? "Saisissez l'email fourni par votre administrateur pour activer votre accès."
+                      ? "Saisissez l'email fourni par votre administrateur. Un code de vérification vous sera envoyé pour activer votre accès."
                       : "Saisissez votre email enregistré pour vérifier votre compte et définir un nouveau mot de passe."}
                   </p>
                 </div>
@@ -292,42 +577,188 @@ export default function ForgotPassword() {
                   className="w-full font-semibold hover:opacity-95 rounded-xl text-sm py-3 text-center shadow-md shadow-[#19256c]/20 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
                 >
                   {loading
-                    ? "Vérification..."
+                    ? "Envoi en cours..."
                     : isFirstLogin
-                      ? "Vérifier mon compte"
+                      ? "Envoyer le code de vérification"
                       : "Vérifier mon email"}
                 </button>
               </form>
-            ) : (
-              <form onSubmit={handleResetPassword} className="space-y-4">
-                <div>
-                  <label
-                    style={{ color: "#19256c" }}
-                    className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
-                  >
-                    Adresse Email
-                  </label>
-                  <div className="relative">
-                    <div
-                      style={{ color: "#64748b" }}
-                      className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none"
-                    >
-                      <Mail className="w-4 h-4" />
-                    </div>
-                    <input
-                      type="email"
-                      name="email"
-                      value={form.email}
-                      disabled
-                      style={{
-                        backgroundColor: "#f5f7fc",
-                        borderColor: "#e2e8f0",
-                        color: "#64748b",
-                      }}
-                      className="border text-sm rounded-xl block w-full ps-10 p-3 cursor-not-allowed"
-                    />
+            )}
+
+            {/* 2. Vérification automatique à 6 chiffres */}
+            {step === "code" && (
+              <form onSubmit={handleVerifyCode} className="space-y-5">
+                <div
+                  style={{ backgroundColor: "#f5f7fc", borderColor: "#e2e8f0" }}
+                  className="p-3.5 border rounded-2xl flex items-start gap-3"
+                >
+                  <div className="w-8 h-8 rounded-xl bg-[#19256c]/10 text-[#19256c] flex items-center justify-center shrink-0 mt-0.5">
+                    <Mail className="w-4 h-4" />
                   </div>
+                  <p
+                    style={{ color: "#64748b" }}
+                    className="text-xs leading-relaxed"
+                  >
+                    Un code à 6 chiffres a été envoyé à{" "}
+                    <span
+                      style={{ color: "#19256c" }}
+                      className="font-bold break-all"
+                    >
+                      {form.email}
+                    </span>
+                    .
+                  </p>
                 </div>
+
+                <div>
+                  <div className="flex items-center justify-between mb-2">
+                    <label
+                      style={{ color: "#19256c" }}
+                      className="text-xs font-bold uppercase tracking-wider flex items-center gap-1.5"
+                    >
+                      <ShieldCheck
+                        style={{ color: codeValid ? "#10b981" : "#dea400" }}
+                        className="w-4 h-4"
+                      />
+                      Code de vérification
+                    </label>
+
+                    <button
+                      type="button"
+                      onClick={handleResendCode}
+                      disabled={cooldown > 0 || isCodeBusy}
+                      className="text-xs font-semibold text-[#19256c] hover:text-[#dea400] disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-1 transition-colors cursor-pointer"
+                    >
+                      <RotateCw
+                        className={`w-3 h-3 ${resending ? "animate-spin" : ""}`}
+                      />
+                      {cooldown > 0
+                        ? `Renvoyer (${cooldown}s)`
+                        : "Renvoyer le code"}
+                    </button>
+                  </div>
+
+                  <div
+                    className={`grid grid-cols-6 gap-2 p-2 rounded-2xl border-2 transition-all ${
+                      codeValid
+                        ? "border-emerald-500 bg-emerald-50/40"
+                        : "border-transparent"
+                    }`}
+                  >
+                    {digits.map((digit, idx) => (
+                      <input
+                        key={idx}
+                        ref={(el) => (inputsRef.current[idx] = el)}
+                        type="text"
+                        inputMode="numeric"
+                        autoComplete={idx === 0 ? "one-time-code" : "off"}
+                        maxLength={6}
+                        value={digit}
+                        disabled={isCodeBusy}
+                        onChange={(e) => handleDigitChange(idx, e.target.value)}
+                        onKeyDown={(e) => handleKeyDown(idx, e)}
+                        aria-label={`Chiffre ${idx + 1}`}
+                        className={`h-12 text-center text-lg font-extrabold rounded-xl border-2 transition-all focus:outline-none focus:ring-2 ${
+                          codeValid
+                            ? "bg-emerald-50 border-emerald-500 text-emerald-700 focus:ring-emerald-500/20 focus:border-emerald-500"
+                            : digit
+                              ? "bg-white border-[#19256c] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                              : "bg-[#f5f7fc] border-[#e2e8f0] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c] focus:bg-white"
+                        }`}
+                      />
+                    ))}
+                  </div>
+
+                  {codeValid && (
+                    <p className="mt-2 text-xs font-semibold text-emerald-600 flex items-center gap-1.5">
+                      <CheckCircle2 className="w-4 h-4 shrink-0" />
+                      Code correct
+                    </p>
+                  )}
+
+                  {verifyingCode && !codeValid && (
+                    <p className="mt-2 text-xs font-semibold text-[#19256c]">
+                      Vérification en cours...
+                    </p>
+                  )}
+                </div>
+
+                <button
+                  type="button"
+                  onClick={resetAllToEmail}
+                  disabled={isCodeBusy}
+                  style={{
+                    backgroundColor: "#ffffff",
+                    borderColor: "#e2e8f0",
+                    color: "#19256c",
+                  }}
+                  className="w-full py-2.5 border font-semibold text-sm rounded-xl hover:bg-[#f5f7fc] transition-all cursor-pointer flex items-center justify-center gap-2 disabled:opacity-60"
+                >
+                  <ArrowLeft className="w-4 h-4" />
+                  Retour
+                </button>
+              </form>
+            )}
+
+            {/* 3. Modification / Création du mot de passe */}
+            {step === "password" && (
+              <form onSubmit={handleSubmitPassword} className="space-y-4">
+                {isFirstLogin && (
+                  <div
+                    style={{
+                      backgroundColor: "#f5f7fc",
+                      borderColor: "#e2e8f0",
+                    }}
+                    className="p-3 border rounded-2xl flex items-center justify-between text-xs"
+                  >
+                    <span className="flex items-center gap-2 font-semibold text-[#19256c]">
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                      {form.email}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        lastAttemptedCodeRef.current = "";
+                        setCodeValid(false);
+                        setStep("code");
+                      }}
+                      className="font-bold text-[#dea400] hover:underline cursor-pointer"
+                    >
+                      Changer le code
+                    </button>
+                  </div>
+                )}
+
+                {!isFirstLogin && (
+                  <div>
+                    <label
+                      style={{ color: "#19256c" }}
+                      className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
+                    >
+                      Adresse Email
+                    </label>
+                    <div className="relative">
+                      <div
+                        style={{ color: "#64748b" }}
+                        className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none"
+                      >
+                        <Mail className="w-4 h-4" />
+                      </div>
+                      <input
+                        type="email"
+                        name="email"
+                        value={form.email}
+                        disabled
+                        style={{
+                          backgroundColor: "#f5f7fc",
+                          borderColor: "#e2e8f0",
+                          color: "#64748b",
+                        }}
+                        className="border text-sm rounded-xl block w-full ps-10 p-3 cursor-not-allowed"
+                      />
+                    </div>
+                  </div>
+                )}
 
                 <div>
                   <label
@@ -346,20 +777,28 @@ export default function ForgotPassword() {
                       <Lock className="w-4 h-4" />
                     </div>
                     <input
-                      type="password"
+                      type={showPassword ? "text" : "password"}
                       name="password"
                       value={form.password}
                       onChange={handleChange}
                       disabled={loading}
                       required
                       placeholder="••••••••"
-                      style={{
-                        backgroundColor: "#f5f7fc",
-                        borderColor: "#e2e8f0",
-                        color: "#19256c",
-                      }}
-                      className="border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all"
+                      style={inputStyle}
+                      className={`${inputClass} pe-10`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowPassword((s) => !s)}
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#19256c] cursor-pointer"
+                      aria-label="Afficher ou masquer le mot de passe"
+                    >
+                      {showPassword ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
                   <p style={{ color: "#64748b" }} className="text-[11px] mt-1">
                     Minimum 6 caractères
@@ -381,20 +820,28 @@ export default function ForgotPassword() {
                       <Lock className="w-4 h-4" />
                     </div>
                     <input
-                      type="password"
+                      type={showConfirm ? "text" : "password"}
                       name="confirmPassword"
                       value={form.confirmPassword}
                       onChange={handleChange}
                       disabled={loading}
                       required
                       placeholder="••••••••"
-                      style={{
-                        backgroundColor: "#f5f7fc",
-                        borderColor: "#e2e8f0",
-                        color: "#19256c",
-                      }}
-                      className="border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all"
+                      style={inputStyle}
+                      className={`${inputClass} pe-10`}
                     />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((s) => !s)}
+                      className="absolute end-3 top-1/2 -translate-y-1/2 text-[#64748b] hover:text-[#19256c] cursor-pointer"
+                      aria-label="Afficher ou masquer la confirmation"
+                    >
+                      {showConfirm ? (
+                        <EyeOff className="w-4 h-4" />
+                      ) : (
+                        <Eye className="w-4 h-4" />
+                      )}
+                    </button>
                   </div>
                 </div>
 
@@ -405,18 +852,15 @@ export default function ForgotPassword() {
                   className="w-full font-semibold hover:opacity-95 rounded-xl text-sm py-3 text-center shadow-md shadow-[#19256c]/20 transition-all active:scale-[0.99] cursor-pointer disabled:opacity-60"
                 >
                   {loading
-                    ? "Traitement..."
+                    ? "Enregistrement..."
                     : isFirstLogin
                       ? "Activer mon compte"
-                      : "Réinitialiser"}
+                      : "Enregistrer le mot de passe"}
                 </button>
 
                 <button
                   type="button"
-                  onClick={() => {
-                    setEmailVerified(false);
-                    setForm({ email: "", password: "", confirmPassword: "" });
-                  }}
+                  onClick={resetAllToEmail}
                   disabled={loading}
                   style={{
                     backgroundColor: "#ffffff",
@@ -475,8 +919,8 @@ export default function ForgotPassword() {
               Sécurité et Accès Simplifiés
             </h3>
             <p className="text-indigo-100/80 text-xs mt-2 max-w-xs leading-relaxed">
-              Gérez l&apos;activation de vos accès administratifs et récupérez
-              votre compte en toute sécurité.
+              Activez votre compte en toute sécurité grâce à un code de
+              vérification envoyé par email.
             </p>
           </div>
         </div>

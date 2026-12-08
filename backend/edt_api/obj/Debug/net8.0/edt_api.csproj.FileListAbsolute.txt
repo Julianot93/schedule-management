@@ -598,3 +598,8 @@
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/appsettings.docker.json
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Prometheus.NetStandard.dll
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Prometheus.AspNetCore.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Microsoft.AspNetCore.WebUtilities.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Microsoft.Net.Http.Headers.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Resend.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/BouncyCastle.Crypto.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/WebPush.dll

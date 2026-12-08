@@ -15,6 +15,19 @@ services:
     ports:
       - "3000:3000"
     environment:
-      - NODE_ENV=development
+      - NODE_ENV=production
+    depends_on:
+      - backend
+
+  portal:
+    build: ./schedconnect-portal
+    container_name: schedule-portal-prod
+    ports:
+      - "3001:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+      - CENTRAL_API_URL=http://backend:8000
+      - SESSION_SECRET=${PORTAL_SESSION_SECRET:-change_me_min_32_chars}
     depends_on:
       - backend

@@ -32,6 +32,21 @@ public class EdtController: ControllerBase
         return Ok(result);
     }
 
+    [HttpGet("teacher/my-schedule")]
+    public async Task<ActionResult<IEnumerable<EdtDto>>> GetTeacherSchedule(
+        [FromQuery] string? week = null)
+    {
+        // Get the current user's ID from claims
+        var enseignantId = User.FindFirst("userId")?.Value 
+            ?? User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
+        
+        if (string.IsNullOrEmpty(enseignantId))
+            return Unauthorized("Utilisateur non identifié");
+
+        var result = await _service.GetTeacherScheduleAsync(enseignantId, week);
+        return Ok(result);
+    }
+
     [HttpGet("filter/{id}")]
     public async Task<ActionResult<EdtDto>> GetById(string id)
     {

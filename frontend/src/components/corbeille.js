@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useSearchParams } from "react-router-dom";
 import { Loader } from "./spin/Spinner";
 import { FiSearch, FiTrash2, FiRotateCcw, FiAlertCircle } from "react-icons/fi";
 import {
@@ -25,10 +26,12 @@ const modules = [
 ];
 
 const Corbeille = () => {
-  const [activeModule, setActiveModule] = useState("users");
+  const [searchParams] = useSearchParams();
+  const [activeModule, setActiveModule] = useState(() => searchParams.get("module") || "users");
   const [loading, setLoading] = useState(false);
   const [deletedItems, setDeletedItems] = useState([]);
   const [searchField, setSearchField] = useState("");
+  const [dateFilter, setDateFilter] = useState("");
   const [deleting, setDeleting] = useState({});
 
   const fetchDeleted = async () => {
@@ -171,10 +174,21 @@ const Corbeille = () => {
       item.nom || item.nomMat || item.nomSalle || item.intitule ||
       item.typeCal || item.nomMent || item.type || "",
     ].join(" ").toLowerCase();
-    return name.includes(term);
+
+    const matchTerm = name.includes(term);
+
+    if (activeModule === "edts") {
+      const matchDate = !dateFilter || item.jour === dateFilter;
+      return matchTerm && matchDate;
+    }
+
+    return matchTerm;
   });
 
   const getItemName = (item) => {
+    if (activeModule === "edts") {
+      return item.nomMatiere || item.type || "Inconnu";
+    }
     return (
       item.nom ||
       item.nomMat ||
@@ -226,6 +240,20 @@ const Corbeille = () => {
               placeholder="Rechercher..."
             />
           </div>
+          {activeModule === "edts" && (
+            <div className="relative w-full sm:w-64">
+              <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-slate-400">
+                <MdCalendarToday className="w-4 h-4" />
+              </div>
+              <input
+                type="date"
+                value={dateFilter}
+                onChange={(e) => setDateFilter(e.target.value)}
+                className="w-full border border-slate-200 bg-slate-50/50 ps-10 pe-4 py-2.5 text-sm text-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all"
+                placeholder="Filtrer par date"
+              />
+            </div>
+          )}
         </div>
       </div>
 
@@ -282,6 +310,33 @@ const Corbeille = () => {
                             </div>
                             <div>
                               <div className="font-bold text-slate-900">{getItemName(item)}</div>
+                              {activeModule === "edts" && (
+                                <div className="text-xs text-slate-500 mt-1 space-y-0.5">
+                                  <div>
+                                    <span className="font-semibold">Jour :</span>{" "}
+                                    {item.jour ? new Date(item.jour).toLocaleDateString("fr-FR") : "N/A"}
+                                  </div>
+                                  <div>
+                                    <span className="font-semibold">Semaine :</span>{" "}
+                                    {item.semaine || "N/A"}
+                                  </div>
+                                  <div>
+                                    <span className="font-semibold">Mention :</span>{" "}
+                                    {item.mention || "N/A"} ·{" "}
+                                    <span className="font-semibold">Niveau :</span>{" "}
+                                    {item.niveau || "N/A"}
+                                  </div>
+                                  <div>
+                                    <span className="font-semibold">Salle :</span>{" "}
+                                    {item.nomSalle || "N/A"} ·{" "}
+                                    <span className="font-semibold">Prof :</span>{" "}
+                                    {item.prenomEns} {item.nomEns}
+                                  </div>
+                                  <div className="font-medium text-slate-700">
+                                    {item.disponibilite || item.dispo || "—"}
+                                  </div>
+                                </div>
+                              )}
                               <div className="text-xs font-medium text-slate-500 mt-0.5">
                                 ID: {id || "N/A"}
                               </div>

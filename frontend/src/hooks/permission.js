@@ -10,6 +10,9 @@ export const permissionsByRole = {
     config: true,
     audit: true,
     corbeille: true,
+    demoMessages: true,
+    annonces: true,
+    accessCodes: true,
 
     addPlanning: false,
     add: true,
@@ -29,6 +32,9 @@ export const permissionsByRole = {
     profil: true,
     stats: true,
     config: false,
+    demoMessages: false,
+    annonces: true,
+    accessCodes: true,
 
     addPlanning: true,
     add: false,

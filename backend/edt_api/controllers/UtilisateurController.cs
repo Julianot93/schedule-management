@@ -6,6 +6,7 @@ using edt_api.services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Memory;
 
 namespace edt_api.controllers;
 
@@ -14,10 +15,12 @@ namespace edt_api.controllers;
 public class UtilisateurController : ControllerBase
 {
     private readonly IUtilisateur _service;
+    private readonly IMemoryCache _cache;
 
-    public UtilisateurController(IUtilisateur service )
+    public UtilisateurController(IUtilisateur service, IMemoryCache cache)
     {
         _service = service;
+        _cache = cache;
     }
 
     [HttpGet]
@@ -83,14 +86,105 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpPost("auth/verify")]
-    public async Task<ActionResult> CheckEmailUser([FromBody] string email)
+    public async Task<ActionResult> CheckEmailUser([FromBody] VerifyEmailDto dto)
     {
-        var created = await _service.checkEmailResponsable(email);
-        if (!created)
+        var exists = await _service.checkEmailResponsable(dto.Email);
+
+        if (!exists)
         {
-            return NotFound(new {message= $"Email {email} est introuvable dans le systeme."});
+            return NotFound(new
+            {
+                success = false,
+                message = $"Email {dto.Email} est introuvable dans le système."
+            });
         }
-        return Ok(new {email});
+
+        return Ok(new
+        {
+            success = true,
+            email = dto.Email
+        });
+    }
+
+    [HttpPost("auth/reset-password")]
+    public async Task<ActionResult> ResetPassword([FromBody] ResetPasswordDto dto)
+    {
+        if (string.IsNullOrEmpty(dto.Password) || dto.Password.Length < 6)
+            return BadRequest(new { success = false, message = "Le mot de passe doit contenir au moins 6 caractères." });
+
+        if (dto.Password != dto.PasswordConfirmation)
+            return BadRequest(new { success = false, message = "Les mots de passe ne correspondent pas." });
+
+        var ok = await _service.resetPasswordAsync(dto.Email, dto.Password);
+        if (!ok)
+            return NotFound(new { success = false, message = "Email introuvable dans le système." });
+
+        return Ok(new { success = true });
+    }
+
+    [HttpPost("auth/send-code")]
+    public async Task<ActionResult> SendVerificationCode([FromBody] SendCodeDto dto)
+    {
+        var ok = await _service.sendVerificationCodeAsync(dto.Email);
+        if (!ok)
+            return NotFound(new { success = false, message = "Cet email n'existe pas dans notre système." });
+
+        return Ok(new { success = true, message = "Code de vérification envoyé par email." });
+    }
+
+    [HttpPost("auth/verify-code")]
+    public async Task<ActionResult> VerifyCode([FromBody] VerifyCodeDto dto)
+    {
+        // Si on envoie juste le code (verify_only = true) -> étape 2 : vérification du code seulement
+        if (dto.VerifyOnly)
+        {
+            if (string.IsNullOrEmpty(dto.Code))
+                return BadRequest(new { success = false, message = "Veuillez saisir le code de vérification." });
+
+            var okStep2 = await _service.verifyCodeOnlyAsync(dto.Email, dto.Code);
+            if (!okStep2)
+            {
+                // Check if it's a lockout
+                var attemptsKey = $"verify-failed:{dto.Email.Trim().ToLower()}";
+                var attempts = _cache.Get<int>(attemptsKey);
+                if (attempts >= 5)
+                    return BadRequest(new { success = false, message = "Trop de tentatives échouées. Veuillez demander un nouveau code." });
+                
+                return BadRequest(new { success = false, message = "Code de vérification invalide ou expiré." });
+            }
+
+            // Code valide : on génère un token temporaire d'activation
+            var activationToken = Guid.NewGuid().ToString();
+            _cache.Set($"activation-token:{activationToken}", dto.Email, TimeSpan.FromMinutes(10));
+
+            return Ok(new { success = true, message = "Code vérifié.", activationToken });
+        }
+
+        // Sinon -> étape 3 : activation complète (code + mot de passe + token)
+        if (string.IsNullOrEmpty(dto.Code))
+            return BadRequest(new { success = false, message = "Veuillez saisir le code de vérification." });
+
+        if (string.IsNullOrEmpty(dto.ActivationToken))
+            return BadRequest(new { success = false, message = "Token d'activation manquant. Veuillez revérifier le code." });
+
+        if (string.IsNullOrEmpty(dto.Password) || dto.Password.Length < 6)
+            return BadRequest(new { success = false, message = "Le mot de passe doit contenir au moins 6 caractères." });
+
+        if (dto.Password != dto.PasswordConfirmation)
+            return BadRequest(new { success = false, message = "Les mots de passe ne correspondent pas." });
+
+        var okStep3 = await _service.verifyCodeAndActivateAsync(dto.Email, dto.Code, dto.Password, dto.ActivationToken);
+        if (!okStep3)
+        {
+            var attemptsKey = $"verify-failed:{dto.Email.Trim().ToLower()}";
+            var attempts = _cache.Get<int>(attemptsKey);
+            if (attempts >= 5)
+                return BadRequest(new { success = false, message = "Trop de tentatives échouées. Veuillez demander un nouveau code." });
+            
+            return BadRequest(new { success = false, message = "Code de vérification invalide ou expiré, ou token d'activation invalide." });
+        }
+
+        return Ok(new { success = true, message = "Compte activé avec succès." });
     }
     
     [HttpPost("login")]
@@ -160,6 +254,13 @@ public class UtilisateurController : ControllerBase
     public async Task<IActionResult> Update(string id, UpdateResponsableDto dto)
     {
         var ok = await _service.updateAsync(id, dto);
+        return ok ? NoContent() : NotFound();
+    }
+
+    [HttpPut("{id}/status")]
+    public async Task<IActionResult> SetStatus(string id, [FromBody] SetStatusDto dto)
+    {
+        var ok = await _service.setStatusAsync(id, dto.Active);
         return ok ? NoContent() : NotFound();
     }
     

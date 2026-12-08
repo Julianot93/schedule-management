@@ -1,25 +1,48 @@
 import { useEffect, useState } from "react";
 import { Loader } from "./spin/Spinner";
-import { FiSearch, FiActivity } from "react-icons/fi";
+import {
+  FiSearch,
+  FiActivity,
+  FiChevronLeft,
+  FiChevronRight,
+  FiRefreshCw,
+} from "react-icons/fi";
 import api from "../hooks/api";
 import Swal from "sweetalert2";
+
+const PAGE_SIZE = 20;
 
 const Audit = () => {
   const [loading, setLoading] = useState(false);
   const [auditLogs, setAuditLogs] = useState([]);
   const [searchField, setSearchField] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(PAGE_SIZE);
+  const [totalItems, setTotalItems] = useState(0);
+  const [totalPages, setTotalPages] = useState(0);
 
-  const fetchAuditLogs = () => {
+  const fetchAuditLogs = (targetPage = page) => {
     setLoading(true);
     api
-      .get("/audit")
+      .get("/audit", {
+        params: {
+          page: targetPage,
+          pageSize,
+          search: searchField.trim() || undefined,
+        },
+      })
       .then((rep) => {
-        console.log("Logs d'audit récupérés:", rep.data);
-        setAuditLogs(rep.data || []);
+        const data = rep.data || {};
+        setAuditLogs(data.items || []);
+        setTotalItems(data.totalItems || 0);
+        setTotalPages(data.totalPages || 0);
+        setPage(data.page || targetPage);
       })
       .catch((err) => {
         console.error("Erreur lors du chargement des logs d'audit:", err);
         setAuditLogs([]);
+        setTotalItems(0);
+        setTotalPages(0);
         Swal.fire({
           title: "Erreur",
           text: "Impossible de charger les logs d'audit.",
@@ -33,32 +56,37 @@ const Audit = () => {
   };
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, []);
+    fetchAuditLogs(page);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [page, pageSize]);
 
-  const filteredLogs = auditLogs.filter((log) => {
-    const term = searchField.toLowerCase();
-    const userName = (log.userName || "").toLowerCase();
-    const action = (log.action || "").toLowerCase();
-    const entityType = (log.entityType || "").toLowerCase();
-    return (
-      userName.includes(term) ||
-      action.includes(term) ||
-      entityType.includes(term)
-    );
-  });
+  const handleSearchChange = (e) => {
+    setSearchField(e.target.value);
+    if (page !== 1) {
+      setPage(1);
+    } else {
+      fetchAuditLogs(1);
+    }
+  };
+
+  const goToPage = (next) => {
+    if (next < 1 || next > totalPages || next === page) return;
+    setPage(next);
+  };
 
   const actionBadge = (action) => {
     const lower = (action || "").toLowerCase();
-    if (lower.includes("create") || lower.includes("ajout"))
+    if (lower.includes("create") || lower.includes("ajout") || lower.includes("création"))
       return "bg-emerald-100 text-emerald-700 border-emerald-200";
     if (lower.includes("update") || lower.includes("modif"))
       return "bg-blue-100 text-blue-700 border-blue-200";
     if (lower.includes("delete") || lower.includes("suppr"))
       return "bg-rose-100 text-rose-700 border-rose-200";
-    if (lower.includes("login"))
+    if (lower.includes("publish") || lower.includes("publi"))
+      return "bg-violet-100 text-violet-700 border-violet-200";
+    if (lower.includes("login") || lower.includes("connexion"))
       return "bg-indigo-100 text-indigo-700 border-indigo-200";
-    if (lower.includes("logout"))
+    if (lower.includes("logout") || lower.includes("déconnexion"))
       return "bg-slate-100 text-slate-700 border-slate-200";
     return "bg-amber-100 text-amber-700 border-amber-200";
   };
@@ -75,6 +103,14 @@ const Audit = () => {
     if (lower === "enseignant")
       return "bg-emerald-100 text-emerald-700 border-emerald-200";
     return "bg-slate-100 text-slate-700 border-slate-200";
+  };
+
+  const pageNumbers = () => {
+    if (totalPages <= 7) {
+      return Array.from({ length: totalPages }, (_, i) => i + 1);
+    }
+    const start = Math.max(1, Math.min(page - 3, totalPages - 6));
+    return Array.from({ length: 7 }, (_, i) => start + i);
   };
 
   return (
@@ -98,11 +134,19 @@ const Audit = () => {
             <input
               type="search"
               value={searchField}
-              onChange={(e) => setSearchField(e.target.value)}
+              onChange={handleSearchChange}
               className="w-full border border-slate-200 bg-slate-50/50 ps-10 pe-4 py-2.5 text-sm text-slate-800 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all placeholder-slate-400"
               placeholder="Rechercher par utilisateur, action ou entité..."
             />
           </div>
+          <button
+            type="button"
+            onClick={() => fetchAuditLogs(page)}
+            className="p-2.5 rounded-xl border border-slate-200 text-slate-600 hover:bg-slate-50 transition-colors"
+            aria-label="Actualiser"
+          >
+            <FiRefreshCw size={18} className={loading ? "animate-spin" : ""} />
+          </button>
         </div>
       </div>
 
@@ -127,10 +171,10 @@ const Audit = () => {
                       <Loader size="lg" color="blue" />
                     </td>
                   </tr>
-                ) : filteredLogs.length > 0 ? (
-                  filteredLogs.map((log, index) => (
+                ) : auditLogs.length > 0 ? (
+                  auditLogs.map((log, index) => (
                     <tr
-                      key={log.Id || index}
+                      key={log.id || index}
                       className="hover:bg-slate-50/60 transition-colors"
                     >
                       <td className="px-6 py-4">
@@ -218,6 +262,66 @@ const Audit = () => {
                 )}
               </tbody>
             </table>
+          </div>
+        </div>
+
+        {/* Pagination */}
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 px-6 py-4 border-t border-slate-100 bg-slate-50/40">
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span>
+              {totalItems} action{totalItems > 1 ? "s" : ""}
+            </span>
+            <select
+              value={pageSize}
+              onChange={(e) => {
+                setPageSize(Number(e.target.value));
+                setPage(1);
+              }}
+              className="border border-slate-200 rounded-lg px-2 py-1.5 bg-white text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20"
+            >
+              <option value={10}>10 / page</option>
+              <option value={20}>20 / page</option>
+              <option value={50}>50 / page</option>
+              <option value={100}>100 / page</option>
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => goToPage(page - 1)}
+              disabled={page <= 1 || loading}
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Page précédente"
+            >
+              <FiChevronLeft size={16} />
+            </button>
+
+            {pageNumbers().map((num) => (
+              <button
+                key={num}
+                type="button"
+                onClick={() => goToPage(num)}
+                disabled={loading}
+                className={`min-w-[34px] px-2 py-1.5 rounded-lg text-xs font-semibold border transition-colors ${
+                  num === page
+                    ? "bg-indigo-600 text-white border-indigo-600"
+                    : "bg-white text-slate-600 border-slate-200 hover:bg-slate-50"
+                }`}
+              >
+                {num}
+              </button>
+            ))}
+
+            <button
+              type="button"
+              onClick={() => goToPage(page + 1)}
+              disabled={page >= totalPages || loading}
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+              aria-label="Page suivante"
+            >
+              <FiChevronRight size={16} />
+            </button>
           </div>
         </div>
       </div>

@@ -1,19 +1,23 @@
 import { format, addDays } from "date-fns";
 import fr from "date-fns/locale/fr";
 import React, { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import Select from "react-select";
 import { FaFileExport } from "react-icons/fa";
 import PlanningForm from "./forms/planning-form";
-import { jsPDF } from "jspdf";
-import "jspdf-autotable";
 import "../assets/calendar.css";
 
 import ErrorDialog from "./notification/error";
 import Confirm from "./notification/confirm";
+import { MdOutlineHistory } from "react-icons/md";
 import api from "../hooks/api";
 import { can } from "../hooks/permission";
 import Swal from "sweetalert2";
-import ExportEdtModal from "./export/exportEdt";
+import { ExportEdtModal } from "./export/exportEdtModal";
+import PublishEdtModal from "./publish/publishEdtModal";
+import PublicationHistoryModal from "./publish/publicationHistoryModal";
+import { ChevronLeft, ChevronRight, History, Plus, Send } from "lucide-react";
+import { exportWeeklyEdtToPdf } from "../utils/exportPdfEdt";
 
 const Planning = () => {
   const [events, setEvents] = useState([]);
@@ -33,6 +37,7 @@ const Planning = () => {
   const [disponibilite, setDisponibilite] = useState([]);
   const [filteredDispo, setFilteredDispo] = useState([]);
   const [userId, setUserId] = useState("");
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     numEd: "",
     jour: "",
@@ -67,16 +72,6 @@ const Planning = () => {
   const [modalMode, setModalMode] = useState("");
   const [selectedEvent, setSelectedEvent] = useState(null);
 
-  const formatDate = (date) => {
-    const d = new Date(date);
-
-    const year = d.getFullYear();
-    const month = String(d.getMonth() + 1).padStart(2, "0");
-    const day = String(d.getDate()).padStart(2, "0");
-
-    return `${year}-${month}-${day}`;
-  };
-
   function generateHoraire(start = "07:00", end = "18:00", step = 30) {
     const result = [];
     let [hour, minute] = start.split(":").map(Number);
@@ -104,163 +99,44 @@ const Planning = () => {
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteId, setDeleteId] = useState(null);
 
+  // Récupération du lundi et du dimanche de la semaine
   const getCurrentWeek = (date) => {
     const day = date.getDay();
     const diffToMonday = day === 0 ? -6 : 1 - day;
+
     const monday = new Date(date);
     monday.setDate(date.getDate() + diffToMonday);
+    monday.setHours(0, 0, 0, 0);
 
     const sunday = new Date(monday);
     sunday.setDate(monday.getDate() + 6);
+    sunday.setHours(0, 0, 0, 0);
 
     return { monday, sunday };
   };
 
-  const [showMockData, setShowMockData] = useState(true);
+  // Format YYYY-MM-DD sans décalage de fuseau horaire
+  const formatLocalDate = (date) => {
+    const year = date.getFullYear();
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
 
-  const mockEvents = (() => {
-    const { monday } = getCurrentWeek(currentDate);
+    return `${year}-${month}-${day}`;
+  };
 
-    const mockSamples = [
-      // DROIT - L1 - Hebdomadaire
-      {
-        day: 0,
-        start: "08:00",
-        end: "10:00",
-        title: "Droit constitutionnel",
-        mention: "DROIT",
-        niveau: "L1",
-        type: "Hebdomadaire",
-        teacher: "Rakoto Jean",
-        room: "A101",
-      },
-      {
-        day: 1,
-        start: "10:00",
-        end: "12:00",
-        title: "Introduction au droit",
-        mention: "DROIT",
-        niveau: "L1",
-        type: "Hebdomadaire",
-        teacher: "Rabe Marie",
-        room: "B202",
-      },
+  // Format utilisé pour les semaines dans la BDD
+  const formatWeekKey = (date) => {
+    const { monday, sunday } = getCurrentWeek(date);
 
-      // DROIT - L2 - Hebdomadaire
-      {
-        day: 0,
-        start: "14:00",
-        end: "16:00",
-        title: "Droit administratif",
-        mention: "DROIT",
-        niveau: "L2",
-        type: "Hebdomadaire",
-        teacher: "Andry Paul",
-        room: "A103",
-      },
+    return `${formatLocalDate(monday)}_${formatLocalDate(sunday)}`;
+  };
 
-      // INFORMATIQUE - L1 - Hebdomadaire
-      {
-        day: 0,
-        start: "08:00",
-        end: "10:00",
-        title: "Algorithmique",
-        mention: "INFORMATIQUE",
-        niveau: "L1",
-        type: "Hebdomadaire",
-        teacher: "Rasoanaivo Clara",
-        room: "LAB01",
-      },
-      {
-        day: 2,
-        start: "10:00",
-        end: "12:00",
-        title: "Programmation Web",
-        mention: "INFORMATIQUE",
-        niveau: "L1",
-        type: "Hebdomadaire",
-        teacher: "Rakoto Jean",
-        room: "LAB02",
-      },
+  // Format utilisé pour comparer les dates des événements
+  const formatDate = (date) => {
+    if (!date) return "";
 
-      // INFORMATIQUE - L2 - Semestriel
-      {
-        day: 1,
-        start: "08:00",
-        end: "11:00",
-        title: "Base de données",
-        mention: "INFORMATIQUE",
-        niveau: "L2",
-        type: "Semestriel",
-        teacher: "Andry Paul",
-        room: "LAB01",
-      },
-
-      // GESTION - L1 - Partiel
-      {
-        day: 3,
-        start: "08:00",
-        end: "10:00",
-        title: "Gestion financière",
-        mention: "GESTION",
-        niveau: "L1",
-        type: "Partiel",
-        teacher: "Rabe Marie",
-        room: "C101",
-      },
-    ];
-
-    return mockSamples.map((course, index) => {
-      const date = new Date(monday);
-      date.setDate(date.getDate() + course.day);
-
-      const [startHour, startMinute] = course.start.split(":").map(Number);
-      const [endHour, endMinute] = course.end.split(":").map(Number);
-
-      const start = new Date(date);
-      start.setHours(startHour, startMinute, 0, 0);
-
-      const end = new Date(date);
-      end.setHours(endHour, endMinute, 0, 0);
-
-      const [nomEns, prenomEns] = course.teacher.split(" ");
-
-      return {
-        numEd: `DEMO-${index + 1}`,
-        title: course.title,
-        start,
-        end,
-        hDeb: course.start,
-        hFin: course.end,
-        jour: formatDate(date),
-        mention: course.mention,
-        niveau: course.niveau,
-        nomEns,
-        prenomEns,
-        type: course.type,
-        salle: course.room,
-        status: "À venir",
-        isMock: true,
-      };
-    });
-  })();
-
-  const allEvents = [
-    ...filteredEvents.filter((event) => !event.isMock),
-    ...(showMockData ? mockEvents : []),
-  ];
-
-  const displayEvents = allEvents.filter((event) => {
-    const matchMention =
-      !selectedMention || event.mention === selectedMention.value;
-
-    const matchNiveau =
-      !selectedNiveau || event.niveau === selectedNiveau.value;
-
-    const matchType = !selectedType || event.type === selectedType.value;
-
-    return matchMention && matchNiveau && matchType;
-  });
+    return formatLocalDate(date instanceof Date ? date : new Date(date));
+  };
 
   const { monday, sunday } = getCurrentWeek(currentDate);
 
@@ -312,7 +188,7 @@ const Planning = () => {
       niveauId: "",
       idSalle: "",
       matiereId: "",
-      semaine: "",
+      semaine: formatWeekKey(selected),
       anneeId: "1",
     });
 
@@ -360,21 +236,20 @@ const Planning = () => {
   };
 
   const loadDispo = (targetDate) => {
-    const weekRange = getCurrentWeek(targetDate);
-
-    const weekStr = `${weekRange.monday.getDate()}-${weekRange.sunday.getDate()}_${
-      weekRange.monday.getMonth() + 1
-    }_${weekRange.monday.getFullYear()}`;
+    const weekStr = formatWeekKey(targetDate);
 
     setAvailabilityLoading(true);
 
+    console.log("Chargement des disponibilités :", weekStr);
+
     api
-      .get(`/disponibilite/all?week=${weekStr}`)
+      .get(`/disponibilite/all?week=${encodeURIComponent(weekStr)}`)
       .then((res) => {
+        console.log("Disponibilités chargées :", res.data);
         setDisponibilite(res.data || []);
       })
       .catch((err) => {
-        console.error("Erreur de chargement des disponibilités:", err);
+        console.error("Erreur de chargement des disponibilités :", err);
         setDisponibilite([]);
       })
       .finally(() => {
@@ -389,17 +264,36 @@ const Planning = () => {
   const loadSchedule = () => {
     api
       .get("/edt/all", {
-        params: { startDate: null, endDate: null },
+        params: {
+          startDate: null,
+          endDate: null,
+        },
       })
       .then((res) => {
-        setEvents(
-          res.data.map((event) => ({
+        console.log("Événements chargés :", res.data);
+
+        console.log("Tous les événements :", events);
+
+        console.log("Filtres actifs :", {
+          selectedMention,
+          selectedNiveau,
+          selectedType,
+        });
+
+        console.log("Dates de la grille :", weekDays.map(formatDate));
+
+        const mappedEvents = res.data.map((event) => {
+          const start = new Date(`${event.jour}T${event.hDeb}`);
+          const end = new Date(`${event.jour}T${event.hFin}`);
+
+          return {
             numEd: event.numEd,
             title: event.nomMatiere,
-            start: new Date(event.jour + "T" + event.hDeb),
-            end: new Date(event.jour + "T" + event.hFin),
+            start,
+            end,
             hDeb: event.hDeb,
             hFin: event.hFin,
+            jour: formatDate(start),
             mention: event.mention,
             niveau: event.niveau,
             nomEns: event.nomEns,
@@ -407,22 +301,20 @@ const Planning = () => {
             type: event.type,
             salle: event.nomSalle,
             status: event.dispo,
-          })),
-        );
+          };
+        });
+
+        setEvents(mappedEvents);
       })
-      .catch((err) =>
-        console.error("Erreur de chargement:", err.response?.data || err),
-      );
+      .catch((err) => {
+        console.error("Erreur de chargement :", err.response?.data || err);
+      });
   };
 
   useEffect(() => {
     loadAll();
     loadSchedule();
   }, []);
-
-  useEffect(() => {
-    setFilteredEvents(events);
-  }, [events]);
 
   useEffect(() => {
     if (selectedDate !== null) {
@@ -459,7 +351,7 @@ const Planning = () => {
   }));
 
   const typeOptions = [
-    { label: "Semestriel", value: "Semestriel" },
+    { label: "Examen", value: "Examen" },
     { label: "Partiel", value: "Partiel" },
     { label: "Hebdomadaire", value: "Hebdomadaire" },
   ];
@@ -477,36 +369,33 @@ const Planning = () => {
   };
 
   useEffect(() => {
-    if (mentionOptions.length > 0 && !selectedMention) {
-      setSelectedMention(mentionOptions[0]);
-    }
-    if (niveauOptions.length > 0 && !selectedNiveau) {
-      setSelectedNiveau(niveauOptions[0]);
-    }
-  }, [mentionOptions, niveauOptions]);
+    const result = filtrerData(
+      selectedMention,
+      selectedNiveau,
+      selectedType,
+      events,
+    );
 
-  useEffect(() => {
-    if (selectedMention && selectedNiveau) {
-      filtrerData(selectedMention, selectedNiveau, selectedType);
-    }
-  }, [selectedMention, selectedNiveau, selectedType]);
+    setFilteredEvents(result);
+  }, [events, selectedMention, selectedNiveau, selectedType]);
 
   const handleMentionChange = (mention) => {
-    setSelectedMention(mention ?? mentionOptions[0]);
+    setSelectedMention(mention);
   };
 
   const handleNiveauChange = (niveau) => {
-    setSelectedNiveau(niveau ?? niveauOptions[0]);
+    setSelectedNiveau(niveau);
   };
 
   const handleTypeChanged = (type) => {
     setSelectedType(type);
-    filtrerData(selectedMention, selectedNiveau, type);
   };
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    const weekStr = `${monday.getDate()}-${sunday.getDate()}_${monday.getMonth() + 1}_${monday.getFullYear()}`;
+
+    // La semaine est calculée à partir de la date du cours
+    const weekStr = formatWeekKey(selectedDate || currentDate);
 
     const data = {
       ...formData,
@@ -520,33 +409,111 @@ const Planning = () => {
       semaine: weekStr,
     };
 
+    console.log("Enregistrement de l'emploi du temps :", data);
+
     api
       .post("/edt", data)
       .then(() => {
         loadSchedule();
         setShowForm(false);
+
         Swal.fire({
           title: "Succès",
-          text: "Programme ajouté avec succès!",
+          text: "Programme ajouté avec succès !",
           icon: "success",
           confirmButtonText: "OK",
         });
       })
       .catch((err) => {
         const serverMessage = err.response?.data?.message;
+
         Swal.fire({
           title: "Avertissement",
-          text: `Impossible d'ajouter le cours :\n${serverMessage || "Erreur inconnue"}`,
+          text: `Impossible d'ajouter le cours :\n${
+            serverMessage || "Erreur inconnue"
+          }`,
           icon: "warning",
           confirmButtonText: "OK",
         });
       });
   };
 
+  const handlePublishEdt = async (publicationData) => {
+    const edtIds = (publicationData.classes || [])
+      .flatMap((group) => group.events || [])
+      .map((event) => event.numEd)
+      .filter(Boolean)
+      .join(",");
+
+    const payload = {
+      dateDebut: publicationData.weekStart,
+      dateFin: publicationData.weekEnd,
+      semaine: publicationData.weekStart,
+      mentionIds: (publicationData.mentions || []).join(", "),
+      niveauIds: (publicationData.niveaux || []).join(", "),
+      edtIds,
+      pdfPath: null,
+    };
+
+    try {
+      const created = await api
+        .post("/publication", payload)
+        .then((res) => res.data);
+
+      await api.put(`/publication/${created.idPublication}/publish`);
+
+      Swal.fire({
+        title: "Publication réussie",
+        text: "L'emploi du temps de la semaine a été publié.",
+        icon: "success",
+        confirmButtonText: "OK",
+      });
+
+      return created;
+    } catch (err) {
+      console.error("Erreur de publication :", err.response?.data || err);
+
+      Swal.fire({
+        title: "Échec de la publication",
+        text:
+          err.response?.data?.message ||
+          "Impossible de publier l'emploi du temps pour le moment.",
+        icon: "error",
+        confirmButtonText: "OK",
+      });
+
+      return null;
+    }
+  };
+
   const [showError, setshowError] = useState(false);
   const [isExportModalOpen, setIsExportModalOpen] = useState(false);
-  const [selectedMentions, setSelectedMentions] = useState([]);
-  const [selectedNiveaux, setSelectedNiveaux] = useState([]);
+  const [showPublishModal, setShowPublishModal] = useState(false);
+  const [showHistoryModal, setShowHistoryModal] = useState(false);
+  const [publishSelection, setPublishSelection] = useState({});
+
+  const handleExportPdf = (mentionsList, niveauxList, skipEmpty) => {
+    const weekStart = getCurrentWeek(currentDate).monday;
+    const weekEnd = addDays(weekStart, 4);
+
+    const { pageCount } = exportWeeklyEdtToPdf(
+      events,
+      weekStart,
+      weekEnd,
+      mentionsList,
+      niveauxList,
+      { skipEmpty },
+    );
+
+    if (pageCount === 0) {
+      Swal.fire({
+        title: "Aucun emploi du temps",
+        text: "Aucune séance ne correspond à la sélection pour cette semaine.",
+        icon: "info",
+        confirmButtonText: "OK",
+      });
+    }
+  };
 
   const updateTeacherHours = (enseignantId, targetDate) => {
     const selectedEns = ensignants.find(
@@ -812,176 +779,6 @@ const Planning = () => {
       });
   };
 
-  const handleExportMulti = (selectedMentionsList, selectedNiveauxList) => {
-    const weekRange = getCurrentWeek(currentDate);
-
-    const doc = new jsPDF({
-      orientation: "landscape",
-      unit: "mm",
-      format: "a4",
-    });
-
-    const pageWidth = doc.internal.pageSize.getWidth();
-    const pageHeight = doc.internal.pageSize.getHeight();
-
-    const marginX = 10;
-    const marginTop = 30;
-    const marginBottom = 10;
-
-    const usableWidth = pageWidth - marginX * 2;
-    const usableHeight = pageHeight - marginTop - marginBottom;
-
-    const colonnes = ["JOUR", "HORAIRE", "MATIÈRE", "PROF", "SALLE"];
-
-    const getGrid = (count) => {
-      if (count <= 3) return { cols: count, rows: 1 };
-      if (count === 4) return { cols: 2, rows: 2 };
-      if (count <= 6) return { cols: 3, rows: 2 };
-      return { cols: 3, rows: 3 };
-    };
-
-    selectedNiveauxList.forEach((niveau, niveauIndex) => {
-      if (niveauIndex > 0) doc.addPage();
-
-      doc.setFontSize(14);
-      doc.setTextColor(0, 51, 102);
-      doc.text(`Emploi du temps pour le Niveau ${niveau.label}`, marginX, 12);
-
-      doc.setFontSize(10);
-      doc.setTextColor(0, 0, 0);
-      doc.text(
-        `Semaine du ${weekRange.monday.toLocaleDateString("fr-FR")} au ${weekRange.sunday.toLocaleDateString("fr-FR")}`,
-        marginX,
-        18,
-      );
-
-      const { cols, rows } = getGrid(selectedMentionsList.length);
-      const cellWidth = usableWidth / cols;
-      const cellHeight = usableHeight / rows;
-
-      const colWidths = [0.12, 0.18, 0.28, 0.22, 0.2];
-      const lineHeight = 8;
-
-      selectedMentionsList.forEach((mention, index) => {
-        const colIndex = index % cols;
-        const rowIndex = Math.floor(index / cols);
-
-        const startX = marginX + colIndex * cellWidth;
-        const startY = marginTop + rowIndex * cellHeight;
-
-        doc.setFillColor(245, 245, 245);
-        doc.rect(startX, startY, cellWidth, cellHeight, "F");
-
-        doc.setFontSize(11);
-        doc.setTextColor(0, 51, 102);
-        doc.text(mention.label, startX + 2, startY + 6);
-        doc.setDrawColor(0, 51, 102);
-        doc.line(startX, startY + 7, startX + cellWidth, startY + 7);
-
-        const headerHeight = 10;
-        doc.setFontSize(8);
-        doc.setFont("helvetica", "bold");
-        doc.setFillColor(200, 220, 240);
-        doc.rect(startX, startY + 8, cellWidth, headerHeight, "F");
-
-        let colX = startX + 2;
-        colonnes.forEach((col, i) => {
-          const verticalOffset = headerHeight / 2 + 1;
-          doc.text(col, colX, startY + 8 + verticalOffset, {
-            maxWidth: cellWidth * colWidths[i] - 2,
-          });
-          colX += cellWidth * colWidths[i];
-        });
-
-        doc.setFont("helvetica", "normal");
-        let currentY = startY + 8 + headerHeight + 4;
-
-        const startOfWeekDate = new Date(weekRange.monday);
-        startOfWeekDate.setHours(0, 0, 0, 0);
-        const endOfWeekDate = new Date(weekRange.sunday);
-        endOfWeekDate.setHours(23, 59, 59, 999);
-
-        const eventsFiltered = events.filter((e) => {
-          const d = new Date(e.start);
-          return (
-            e.mention === mention.value &&
-            e.niveau === niveau.value &&
-            d >= startOfWeekDate &&
-            d <= endOfWeekDate
-          );
-        });
-
-        eventsFiltered.sort((a, b) => new Date(a.start) - new Date(b.start));
-
-        const eventsByDay = {};
-        eventsFiltered.forEach((e) => {
-          const dayKey = new Date(e.start).toISOString().split("T")[0];
-          if (!eventsByDay[dayKey]) eventsByDay[dayKey] = [];
-          eventsByDay[dayKey].push(e);
-        });
-
-        let toggle = false;
-
-        if (eventsFiltered.length === 0) {
-          doc.setTextColor(128, 0, 0);
-          doc.text("Aucun cours", startX + cellWidth / 2, currentY + 2, {
-            align: "center",
-          });
-        } else {
-          const sortedDayKeys = Object.keys(eventsByDay).sort();
-
-          sortedDayKeys.forEach((dayKey) => {
-            const dayEvents = eventsByDay[dayKey];
-            let firstLineOfDay = true;
-
-            dayEvents.forEach((e) => {
-              if (currentY > startY + cellHeight - 5) return;
-
-              doc.setFillColor(toggle ? [230, 240, 250] : [255, 255, 255]);
-              doc.rect(startX, currentY - 3, cellWidth, lineHeight, "F");
-              toggle = !toggle;
-
-              doc.setTextColor(0, 0, 0);
-              colX = startX + 2;
-
-              const values = [
-                firstLineOfDay
-                  ? new Date(e.start)
-                      .toLocaleDateString("fr-FR", { weekday: "short" })
-                      .toUpperCase()
-                  : "",
-                `${new Date(e.start).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })} - ${new Date(e.end).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}`,
-                e.title,
-                e.prenomEns,
-                e.salle,
-              ];
-
-              values.forEach((text, i) => {
-                const maxWidth = cellWidth * colWidths[i] - 2;
-                doc.text(
-                  doc.splitTextToSize(text.toString(), maxWidth),
-                  colX,
-                  currentY,
-                );
-                colX += cellWidth * colWidths[i];
-              });
-
-              firstLineOfDay = false;
-              currentY += lineHeight;
-            });
-          });
-        }
-
-        doc.setDrawColor(180);
-        doc.rect(startX, startY, cellWidth, cellHeight);
-      });
-    });
-
-    doc.save(
-      `Emploi_du_temps_${weekRange.monday.toLocaleDateString("fr-FR")}-${weekRange.sunday.toLocaleDateString("fr-FR")}.pdf`,
-    );
-  };
-
   const [userRole, setUserRole] = useState(null);
 
   useEffect(() => {
@@ -1049,27 +846,64 @@ const Planning = () => {
           />
           <button
             onClick={() => setIsExportModalOpen(true)}
-            className="bg-red-500 text-white px-4 py-2 rounded-md hover:bg-red-600 flex items-center space-x-2"
+            className="bg-ift-secondary text-white px-4 py-2 rounded-md hover:bg-[#be8c02] flex items-center space-x-2"
           >
             <FaFileExport className="w-5 h-5" />
             <span>Exporter</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowPublishModal(true)}
+            className="bg-ift-primary hover:bg-[#111a50] text-white px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+          >
+            <Send className="w-4 h-4" />
+            <span>Publier l'EDT</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowHistoryModal(true)}
+            className="bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+          >
+            <History className="w-4 h-4" />
+            <span>Historique</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => navigate("/corbeille?module=edts")}
+            className="bg-slate-100 border border-slate-200 text-slate-700 hover:bg-slate-200 px-4 py-2 rounded-lg flex items-center gap-2 transition-colors"
+          >
+            <MdOutlineHistory className="w-4 h-4" />
+            <span>Archives</span>
           </button>
         </div>
       </div>
 
       {isExportModalOpen && (
         <ExportEdtModal
+          isOpen={isExportModalOpen}
           onClose={() => setIsExportModalOpen(false)}
+          events={events}
+          weekStart={getCurrentWeek(currentDate).monday}
+          weekEnd={addDays(getCurrentWeek(currentDate).monday, 4)}
           mentionOptions={mentionOptions}
           niveauOptions={niveauOptions}
-          selectedMentions={selectedMentions}
-          setSelectedMentions={setSelectedMentions}
-          selectedNiveaux={selectedNiveaux}
-          setSelectedNiveaux={setSelectedNiveaux}
-          onExport={() => {
-            handleExportMulti(selectedMentions, selectedNiveaux);
-            setIsExportModalOpen(false);
-          }}
+          onExportPdf={handleExportPdf}
+        />
+      )}
+
+      {showPublishModal && (
+        <PublishEdtModal
+          events={events}
+          currentDate={currentDate}
+          onClose={() => setShowPublishModal(false)}
+          onPublish={handlePublishEdt}
+        />
+      )}
+
+      {showHistoryModal && (
+        <PublicationHistoryModal
+          isOpen={showHistoryModal}
+          onClose={() => setShowHistoryModal(false)}
         />
       )}
 
@@ -1081,7 +915,7 @@ const Planning = () => {
               onClick={() => setCurrentDate(addDays(currentDate, -7))}
               className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50"
             >
-              <span>←</span>
+              <ChevronLeft className="w-4 h-4" />
             </button>
 
             <button
@@ -1095,7 +929,7 @@ const Planning = () => {
               onClick={() => setCurrentDate(addDays(currentDate, 7))}
               className="p-2 rounded-lg border border-slate-200 hover:bg-slate-50"
             >
-              <span>→</span>
+              <ChevronRight className="w-4 h-4" />
             </button>
 
             <div className="ml-3">
@@ -1110,9 +944,9 @@ const Planning = () => {
           {can(userRole === "Admin" ? "admin" : "secretary", "addPlanning") && (
             <button
               onClick={() => handleNewCourse(currentDate)}
-              className="flex items-center gap-2 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-semibold shadow-sm transition"
+              className="flex items-center gap-2 px-4 py-2.5 bg-ift-primary hover:bg-[#111a50] text-white rounded-lg text-sm font-semibold shadow-sm transition"
             >
-              <span className="text-lg">+</span>
+              <Plus className="w-4 h-4" />
               Nouveau
             </button>
           )}
@@ -1126,7 +960,7 @@ const Planning = () => {
             {weekDays.map((day, index) => {
               const dayKey = formatDate(day);
 
-              const dayEvents = displayEvents
+              const dayEvents = filteredEvents
                 .filter((event) => formatDate(event.start) === dayKey)
                 .sort((a, b) => new Date(a.start) - new Date(b.start));
 

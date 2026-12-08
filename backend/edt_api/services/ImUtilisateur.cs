@@ -1,5 +1,6 @@
 using System.IdentityModel.Tokens.Jwt;
 using System.Security.Claims;
+using System.Security.Cryptography;
 using System.Text;
 using edt_api.config;
 using edt_api.dtos;
@@ -8,6 +9,7 @@ using AutoMapper;
 using edt_api.models;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Caching.Memory;
 using Microsoft.IdentityModel.Tokens;
 
 namespace edt_api.services;
@@ -17,13 +19,19 @@ public class ImUtilisateur : IUtilisateur
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
     private readonly IConfiguration _config;
-    
-    public ImUtilisateur(AppDbContext db, IMapper mapper, IConfiguration config)
+    private readonly IEmailService _email;
+    private readonly IMemoryCache _cache;
+
+    public ImUtilisateur(AppDbContext db, IMapper mapper, IConfiguration config, IEmailService email, IMemoryCache cache)
     {
         _db = db;
         _mapper = mapper;
         _config = config;
+        _email = email;
+        _cache = cache;
     }
+
+    private static string CodeKey(string email) => $"verify-code:{email.Trim().ToLower()}";
     
     public async Task<IEnumerable<ResponsableDto>> getAllAsync()
     {
@@ -346,11 +354,127 @@ public class ImUtilisateur : IUtilisateur
         return res.First();
     }
 
-    public async Task<bool> checkEmailResponsable(string email)    {
-        var auth = await _db.Authentifications
-            .FirstOrDefaultAsync(a => a.email == email);
+    public async Task<bool> checkEmailResponsable(string email)
+    {
+        return await _db.Authentifications
+            .AnyAsync(a => a.email == email);
+    }
+
+    public async Task<VerifyEmailResultDto> verifyEmailForActivationAsync(string email)
+    {
+        var auth = await _db.Authentifications.FirstOrDefaultAsync(a => a.email == email);
+        if (auth == null)
+            return new VerifyEmailResultDto(false, "Cet email n'existe pas dans notre système.");
+
+        if (!string.IsNullOrEmpty(auth.mdp))
+            return new VerifyEmailResultDto(false, "Ce compte est déjà activé. Veuillez vous connecter.");
+
+        var user = await _db.Utilisateurs.FindAsync(auth.utilisateurId);
+        var name = user == null ? string.Empty : $"{user.prenom} {user.nom}".Trim();
+
+        return new VerifyEmailResultDto(true, User: new VerifyEmailUserDto(name, email));
+    }
+
+    public async Task<bool> resetPasswordAsync(string email, string password)
+    {
+        var auth = await _db.Authentifications.FirstOrDefaultAsync(a => a.email == email);
         if (auth == null) return false;
+
+        var hasher = new PasswordHasher<Utilisateur>();
+        auth.mdp = hasher.HashPassword(null!, password);
+        auth.isActive = true;
+        auth.status = "Actif";
+
+        await _db.SaveChangesAsync();
         return true;
+    }
+
+public async Task<bool> sendVerificationCodeAsync(string email)
+    {
+        var auth = await _db.Authentifications.FirstOrDefaultAsync(a => a.email == email);
+        if (auth == null) return false;
+
+        var code = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        _cache.Set(CodeKey(email), code, TimeSpan.FromMinutes(10));
+
+        // Reset failed attempts on new code
+        _cache.Remove(FailedAttemptsKey(email));
+
+        await _email.SendVerificationCodeAsync(email, code);
+        return true;
+    }
+
+    public async Task<bool> verifyCodeAndActivateAsync(string email, string code, string password, string activationToken)
+    {
+        var key = CodeKey(email);
+        if (!_cache.TryGetValue(key, out var cached) || cached is not string expected)
+            return false;
+
+        // Check failed attempts
+        if (await IsLockedOutAsync(email))
+            return false;
+
+        if (expected != code)
+        {
+            await IncrementFailedAttemptsAsync(email);
+            return false;
+        }
+
+        // Vérifier le token d'activation
+        var tokenKey = $"activation-token:{activationToken}";
+        if (!_cache.TryGetValue(tokenKey, out var cachedEmail) || cachedEmail is not string tokenEmail || tokenEmail != email)
+            return false;
+
+        var auth = await _db.Authentifications.FirstOrDefaultAsync(a => a.email == email);
+        if (auth == null) return false;
+
+        var hasher = new PasswordHasher<Utilisateur>();
+        auth.mdp = hasher.HashPassword(null!, password);
+        auth.isActive = true;
+        auth.status = "Actif";
+
+        await _db.SaveChangesAsync();
+        _cache.Remove(key);
+        _cache.Remove(tokenKey);
+        _cache.Remove(FailedAttemptsKey(email));
+        return true;
+    }
+
+    public async Task<bool> verifyCodeOnlyAsync(string email, string code)
+    {
+        var key = CodeKey(email);
+        if (!_cache.TryGetValue(key, out var cached) || cached is not string expected)
+            return false;
+
+        // Check failed attempts
+        if (await IsLockedOutAsync(email))
+            return false;
+
+        if (expected != code)
+        {
+            await IncrementFailedAttemptsAsync(email);
+            return false;
+        }
+
+        // Code valide - reset failed attempts
+        _cache.Remove(FailedAttemptsKey(email));
+        return true;
+    }
+
+    private const int MaxFailedAttempts = 5;
+    private static string FailedAttemptsKey(string email) => $"verify-failed:{email.Trim().ToLower()}";
+
+    private async Task<bool> IsLockedOutAsync(string email)
+    {
+        var attempts = _cache.Get<int>(FailedAttemptsKey(email));
+        return attempts >= MaxFailedAttempts;
+    }
+
+    private async Task IncrementFailedAttemptsAsync(string email)
+    {
+        var key = FailedAttemptsKey(email);
+        var attempts = _cache.Get<int>(key);
+        _cache.Set(key, attempts + 1, TimeSpan.FromMinutes(15));
     }
 
     public async Task<bool> updateAsync(string id, UpdateResponsableDto dto)
@@ -388,9 +512,20 @@ public class ImUtilisateur : IUtilisateur
     {
         var res = await _db.Enseignants.FindAsync(id);
         if (res == null) return false;
-        
+
         res.IsDeleted = true;
         res.DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
+    public async Task<bool> setStatusAsync(string id, bool active)
+    {
+        var auth = await _db.Authentifications.FirstOrDefaultAsync(a => a.utilisateurId == id);
+        if (auth == null) return false;
+
+        auth.isActive = active;
+        auth.status = active ? "Actif" : "Inactif";
         await _db.SaveChangesAsync();
         return true;
     }

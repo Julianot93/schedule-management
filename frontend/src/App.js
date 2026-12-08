@@ -5,6 +5,12 @@ import Teacher from "./components/teacher";
 import ClassRoom from "./components/class";
 import Subject from "./components/subject";
 import Messagerie from "./components/message";
+import AdminMessages from "./components/admin/AdminMessages";
+import AnnonceManagement from "./components/admin/AnnonceManagement";
+import CodeAccesManagement from "./components/admin/CodeAccesManagement";
+import NotificationHistory from "./components/notifications/NotificationHistory";
+import PushSubscriptionManager from "./components/notifications/PushSubscriptionManager";
+import InstallPrompt from "./components/notifications/InstallPrompt";
 
 import {
   BrowserRouter as Router,
@@ -26,6 +32,7 @@ import ForgotPassword from "./components/auth/forgetPassword";
 import Users from "./components/users";
 import Audit from "./components/audit";
 import Corbeille from "./components/corbeille";
+import TestPublishModal from "./components/publish/testPublishModal";
 
 function App() {
   const [isAuthenticated, setIsAuthenticated] = useState(false);
@@ -61,11 +68,14 @@ function App() {
     );
   }
 
+  // return <TestPublishModal />;
+
   return (
     <div className="App min-h-screen bg-slate-50 text-slate-800 antialiased">
       <Router>
         {isAuthenticated ? (
           <div className="min-h-screen bg-slate-50">
+            <InstallPrompt />
             {/* Navbar (Sidebar) avec gestion de l'état mobile */}
             <Navbar
               isOpen={sidebarOpen}
@@ -107,6 +117,11 @@ function App() {
                   <Route path="/parametre/curcus" element={<Sector />} />
                   <Route path="/users" element={<Users />} />
                   <Route path="/audit" element={<Audit />} />
+                  <Route path="/admin/messages" element={<AdminMessages />} />
+                  <Route path="/annonces" element={<AnnonceManagement />} />
+                  <Route path="/codes-acces" element={<CodeAccesManagement />} />
+                  <Route path="/notifications" element={<NotificationHistory />} />
+                  <Route path="/notifications/preferences" element={<PushSubscriptionManager />} />
                   <Route path="/corbeille" element={<Corbeille />} />
                   <Route
                     path="*"

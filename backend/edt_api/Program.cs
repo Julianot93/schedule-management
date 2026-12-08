@@ -82,9 +82,27 @@ builder.Services.AddAuthorization(options =>
             policy.RequireAssertion(context =>
                 context.User.HasClaim(c => c.Type == ClaimTypes.Role || c.Type == "role") &&
                 (context.User.FindFirst(c => c.Type == ClaimTypes.Role || c.Type == "role")?.Value == "Admin")));
+
+        options.AddPolicy("ResponsableOrAdmin", policy =>
+            policy.RequireAssertion(context =>
+            {
+                if (!context.User.HasClaim(c => c.Type == ClaimTypes.Role || c.Type == "role")) return false;
+                var role = context.User.FindFirst(c => c.Type == ClaimTypes.Role || c.Type == "role")?.Value;
+                return role == "Admin" || role == "Responsable" || role == "Responsable_planning";
+            }));
     });
 
 builder.Services.AddScoped<IAuditLog, ImAuditLog>();
+builder.Services.AddMemoryCache();
+
+builder.Services.Configure<Resend.ResendClientOptions>(options =>
+{
+    options.ApiToken = builder.Configuration["EmailSettings:ResendApiKey"] ?? builder.Configuration["Resend:ApiKey"] ?? "";
+    options.ApiUrl = "https://api.resend.com";
+});
+
+builder.Services.AddHttpClient<Resend.IResend, Resend.ResendClient>();
+builder.Services.AddScoped<IEmailService, ResendEmailService>();
 
 // builder.Services.AddOpenApi();
 builder.Services.AddAutoMapper(typeof(Program));
@@ -95,9 +113,22 @@ builder.Services.AddScoped<IMatiere, ImMatiere>();
 builder.Services.AddScoped<ISalle, IMSalle>();
 builder.Services.AddScoped<IDisponibilite, ImDisponibilite>();
 builder.Services.AddScoped<IEdt, ImEdt>();
+builder.Services.AddScoped<IMessage, ImMessage>();
+builder.Services.AddScoped<IPublication, ImPublication>();
 builder.Services.AddScoped<IAnnee, ImAnnee>();
+builder.Services.AddScoped<INotification, ImNotification>();
+builder.Services.AddScoped<IPushSubscription, ImPushSubscription>();
+builder.Services.AddScoped<IPushNotificationService, PushNotificationService>();
+builder.Services.AddScoped<ICodeAccesEtudiant, ImCodeAccesEtudiant>();
+builder.Services.AddSingleton<AccessSessionService>();
+builder.Services.AddScoped<IAccessCodeService, ImAccessCodeService>();
+builder.Services.Configure<VapidSettings>(builder.Configuration.GetSection("Vapid"));
+builder.Services.Configure<AccessCodeOptions>(builder.Configuration.GetSection("AccessCode"));
 
-builder.Services.AddControllers();
+builder.Services.AddControllers(options =>
+{
+    options.Filters.Add<edt_api.filters.AuditActionFilter>();
+});
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHostedService<EdtStatusWorker>();
 

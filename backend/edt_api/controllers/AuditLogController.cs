@@ -21,6 +21,9 @@ public class AuditLogController : ControllerBase
     }
 
     [HttpGet]
-    public async Task<ActionResult<IEnumerable<AuditLogDto>>> GetAll()
-        => Ok(await _service.GetAllAsync());
+    public async Task<ActionResult<PagedResult<AuditLogDto>>> GetAll(
+        [FromQuery] int page = 1,
+        [FromQuery] int pageSize = 20,
+        [FromQuery] string? search = null)
+        => Ok(await _service.GetPagedAsync(page, pageSize, search));
 }

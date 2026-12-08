@@ -1,4 +1,4 @@
-import { FiCalendar, FiUser } from "react-icons/fi";
+import { FiCalendar, FiMail, FiUser, FiBell } from "react-icons/fi";
 import {
   MdPerson,
   MdMenuBook,
@@ -10,6 +10,7 @@ import {
   MdGroup,
   MdOutlineHistory,
 } from "react-icons/md";
+import { FiKey as KeyRound } from "react-icons/fi";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import nProgress from "nprogress";
@@ -97,7 +98,7 @@ const Navbar = ({ isOpen, onClose }) => {
                 <li>
                   <Link
                     onClick={() => menuClick("Dashboard", "/dashboard")}
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl
                         font-semibold text-sm transition-all ${
                           active === "Dashboard"
                             ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
@@ -177,6 +178,22 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Planning" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Emploi du temps
+                  </Link>
+                </li>
+
+                <li>
+                  <Link
+                    onClick={() => menuClick("Notifications", "/notifications")}
+                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                      active === "Notifications"
+                        ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                    }`}
+                  >
+                    <FiBell
+                      className={`w-5 h-5 ${active === "Notifications" ? "text-ift-white" : "text-white/70"}`}
+                    />
+                    Notifications
                   </Link>
                 </li>
 
@@ -316,6 +333,26 @@ const Navbar = ({ isOpen, onClose }) => {
                     </li>
                   )}
 
+                  {can(role, "user") && (
+                    <li>
+                      <Link
+                        onClick={() =>
+                          menuClick("adminMessages", "/admin/messages")
+                        }
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                          active === "adminMessages"
+                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <FiMail
+                          className={`w-5 h-5 ${active === "adminMessages" ? "text-white" : "text-white/70"}`}
+                        />
+                        Messagerie admin
+                      </Link>
+                    </li>
+                  )}
+
                   <li>
                     <button
                       onClick={() => setOpenSettings(!openSettings)}
@@ -365,6 +402,47 @@ const Navbar = ({ isOpen, onClose }) => {
                       </ul>
                     )}
                   </li>
+                </ul>
+              </div>
+            )}
+
+            {/* Section Publishing (Annonces & Codes d'accès) */}
+            {(can(role, "annonces") || can(role, "accessCodes")) && (
+              <div>
+                <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+                  Publishing
+                </h4>
+                <ul className="space-y-1">
+                  {can(role, "annonces") && (
+                    <li>
+                      <Link
+                        onClick={() => menuClick("annonces", "/annonces")}
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                          active === "Annonces"
+                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <FiMail className={`w-5 h-5 ${active === "Annonces" ? "text-white" : "text-white/70"}`} />
+                        Annonces
+                      </Link>
+                    </li>
+                  )}
+                  {can(role, "accessCodes") && (
+                    <li>
+                      <Link
+                        onClick={() => menuClick("codesAcces", "/codes-acces")}
+                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                          active === "CodesAcces"
+                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        }`}
+                      >
+                        <KeyRound className={`w-5 h-5 ${active === "CodesAcces" ? "text-white" : "text-white/70"}`} />
+                        Codes d’accès portail
+                      </Link>
+                    </li>
+                  )}
                 </ul>
               </div>
             )}

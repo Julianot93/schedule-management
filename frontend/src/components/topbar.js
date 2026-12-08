@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
 import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
-import { FiChevronDown, FiLogOut, FiBell, FiMenu } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu } from "react-icons/fi";
+import NotificationBell from "./notifications/NotificationBell";
 
 const LogoutLoadingModal = ({ isOpen }) => {
   if (!isOpen) return null;
@@ -25,11 +26,11 @@ const LogoutLoadingModal = ({ isOpen }) => {
 
 const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
   const [showDropdown, setShowDropdown] = useState(false);
-  const [showNotifications, setShowNotifications] = useState(false);
   const [user, setUser] = useState(null);
   const [id, setId] = useState("");
   const [role, setRole] = useState("");
   const [isLoginOut, setIsLoginOut] = useState(false);
+  const [showNotifications, setShowNotifications] = useState(false);
 
   useEffect(() => {
     api
@@ -118,53 +119,7 @@ const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
 
         {/* Partie Droite : Notifications & Profil Utilisateur */}
         <div className="flex items-center space-x-3 sm:space-x-4 relative ml-auto">
-          {/* Cloche de Notification */}
-          <div className="relative">
-            <button
-              onClick={() => {
-                setShowNotifications(!showNotifications);
-                setShowDropdown(false);
-              }}
-              className="p-2.5 rounded-xl text-ift-primary
-                  hover:bg-ift-background transition-colors
-                  relative focus:outline-none cursor-pointer"
-              aria-label="Notifications"
-            >
-              <FiBell className="w-5 h-5" />
-              {/* Badge indicateur de notification */}
-              <span
-                className="absolute top-2 right-2 w-2 h-2
-                bg-ift-secondary rounded-full ring-2 ring-white"
-              ></span>
-            </button>
-
-            {/* Dropdown des Notifications */}
-            {showNotifications && (
-              <div className="absolute right-0 mt-2 w-72 sm:w-80 bg-white border border-slate-100 rounded-2xl shadow-xl z-40 overflow-hidden py-2 animate-in fade-in zoom-in-95 duration-150">
-                <div className="px-4 py-2 border-b border-slate-100 flex items-center justify-between">
-                  <span className="text-xs font-bold text-slate-800 uppercase tracking-wider">
-                    Notifications
-                  </span>
-                  <span className="text-[10px] bg-blue-50 text-blue-600 font-semibold px-2 py-0.5 rounded-full">
-                    1 non lue
-                  </span>
-                </div>
-                <div className="max-h-64 overflow-y-auto divide-y divide-slate-50">
-                  <div className="px-4 py-3 hover:bg-slate-50 transition-colors cursor-pointer">
-                    <p className="text-xs font-semibold text-slate-800">
-                      Mise à jour du planning
-                    </p>
-                    <p className="text-[11px] text-slate-500 mt-0.5">
-                      Un cours a été modifié pour la salle 102.
-                    </p>
-                    <span className="text-[9px] text-slate-400 mt-1 block">
-                      Il y a 10 minutes
-                    </span>
-                  </div>
-                </div>
-              </div>
-            )}
-          </div>
+          <NotificationBell />
 
           {/* Profil utilisateur & Menu déroulant */}
           <div className="relative">

@@ -77,7 +77,7 @@ const PlanningForm = ({
                 Choisir un type
               </option>
               <option value="Hebdomadaire">Hebdomadaire</option>
-              <option value="Semestriel">Semestriel</option>
+              <option value="Examen">Examen</option>
               <option value="Partiel">Partiel</option>
             </select>
           </div>

@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#19256C" />
+    <link rel="icon" href="%PUBLIC_URL%/logo.png" />
+    <title>SchedConnect - Hors ligne</title>
+    <style>
+      body {
+        margin: 0;
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Roboto", "Oxygen", "Ubuntu", "Cantarell", "Fira Sans", "Droid Sans", "Helvetica Neue", sans-serif;
+        background: #f5f7fc;
+        color: #19256c;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        height: 100vh;
+        text-align: center;
+      }
+      .container { padding: 24px; max-width: 400px; }
+      h1 { font-size: 1.5rem; margin-bottom: 8px; }
+      p { color: #64748b; margin-bottom: 16px; }
+      img { width: 80px; height: 80px; margin-bottom: 16px; border-radius: 12px; }
+      button {
+        background: #19256c;
+        color: #fff;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 8px;
+        font-size: 14px;
+        cursor: pointer;
+      }
+      button:hover { background: #141f59; }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <img src="%PUBLIC_URL%/logo.png" alt="SchedConnect" />
+      <h1>Hors ligne</h1>
+      <p>Vous semblez déconnecté d'Internet. Certaines fonctionnalités sont disponibles en mode hors ligne.</p>
+      <button onclick="window.location.reload()">Réessayer</button>
+    </div>
+  </body>
+</html>

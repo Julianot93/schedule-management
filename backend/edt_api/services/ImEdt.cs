@@ -13,11 +13,17 @@ public class ImEdt : IEdt
 
     private readonly AppDbContext _db;
     private readonly IMapper _mapper;
+    private readonly INotification _notification;
+    private readonly IPushSubscription _pushSubscription;
+    private readonly IPushNotificationService _pushService;
 
-    public ImEdt(AppDbContext db, IMapper mapper)
+    public ImEdt(AppDbContext db, IMapper mapper, INotification notification, IPushSubscription pushSubscription, IPushNotificationService pushService)
     {
         _db = db;
         _mapper = mapper;
+        _notification = notification;
+        _pushSubscription = pushSubscription;
+        _pushService = pushService;
     }
     
     public async Task<IEnumerable<EdtDto>> GetAllAsync(
@@ -76,6 +82,30 @@ public class ImEdt : IEdt
             .OrderBy(o => o.jour)
             .ThenBy(o => o.hDeb)
             .ThenBy(o => o.hFin);
+
+        var result = await query.ToListAsync();
+        return _mapper.Map<IEnumerable<EdtDto>>(result);
+    }
+
+    public async Task<IEnumerable<EdtDto>> GetTeacherScheduleAsync(string enseignantId, string? week = null)
+    {
+        IQueryable<Edt> query = _db.Edts
+            .AsNoTracking()
+            .Include(e => e.enseignant)
+            .Include(a => a.matiere)
+            .Include(m => m.mention)
+            .Include(n => n.niveau)
+            .Include(s => s.salle)
+            .Include(a => a.anneeScolaire)
+            .Where(e => e.anneeScolaire.status == "Active" && e.enseignantId == enseignantId)
+            .OrderBy(o => o.jour)
+            .ThenBy(o => o.hDeb)
+            .ThenBy(o => o.hFin);
+
+        if (!string.IsNullOrEmpty(week))
+        {
+            query = query.Where(e => e.semaine == week);
+        }
 
         var result = await query.ToListAsync();
         return _mapper.Map<IEnumerable<EdtDto>>(result);
@@ -193,7 +223,62 @@ public class ImEdt : IEdt
         };
         await _db.Edts.AddAsync(edt);
         await _db.SaveChangesAsync();
-        
+
+        var notificationUsers = new List<string>();
+        if (!string.IsNullOrEmpty(edt.enseignantId)) notificationUsers.Add(edt.enseignantId);
+        if (!string.IsNullOrEmpty(edt.responsableId) && !notificationUsers.Contains(edt.responsableId)) notificationUsers.Add(edt.responsableId);
+
+        foreach (var userId in notificationUsers)
+        {
+            var created = await _notification.CreateAsync(new CreateNotificationDto
+            {
+                utilisateurId = userId,
+                titre = "Emploi du temps publié",
+                contenu = $"Un nouveau cours a été programmé le {edt.jour:dd/MM/yyyy} de {edt.hDeb:HH:mm} à {edt.hFin:HH:mm}.",
+                type = "EmploiDuTemps",
+                lien = $"/planning?edt={edt.numEd}"
+            });
+
+            var subs = await _pushSubscription.GetByUserAsync(userId);
+            var subList = subs.Select(s => new PushSubscription
+            {
+                endpoint = s.endpoint,
+                p256dh = s.p256dh,
+                auth = s.auth,
+                utilisateurId = s.utilisateurId
+            }).ToList();
+            await _pushService.SendToUserAsync(userId, created.titre, created.contenu, created.lien, subList);
+        }
+
+        // Cibler les étudiants par mention/niveau de l'EDT
+        var edtMentionIds = new List<int?>() { edt.mentionId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+        var edtNiveauIds = new List<int?>() { edt.niveauId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+
+        if (edtMentionIds.Any() || edtNiveauIds.Any())
+        {
+            var createdEtudiant = await _notification.CreateAsync(new CreateNotificationDto
+            {
+                utilisateurId = null,
+                titre = "Emploi du temps publié",
+                contenu = $"Un nouveau cours a été programmé le {edt.jour:dd/MM/yyyy} de {edt.hDeb:HH:mm} à {edt.hFin:HH:mm}.",
+                type = "EmploiDuTemps",
+                lien = $"/planning?edt={edt.numEd}"
+            });
+
+            var targetSubs = await _pushSubscription.GetForTargetsAsync(edtMentionIds, edtNiveauIds);
+            var subListEtudiant = targetSubs.Select(s => new PushSubscription
+            {
+                endpoint = s.endpoint,
+                p256dh = s.p256dh,
+                auth = s.auth
+            }).ToList();
+
+            if (subListEtudiant.Count > 0)
+            {
+                await _pushService.SendToUserAsync(null, createdEtudiant.titre, createdEtudiant.contenu, createdEtudiant.lien, subListEtudiant);
+            }
+        }
+
         TimeOnly deb = TimeOnly.Parse(dto.hDeb.ToString());
         TimeOnly fin = TimeOnly.Parse(dto.hFin.ToString());
         TimeSpan diff = fin.ToTimeSpan() -  deb.ToTimeSpan();
@@ -292,6 +377,62 @@ public class ImEdt : IEdt
         
         _mapper.Map(dto, res);
         await _db.SaveChangesAsync();
+
+        var notificationUsers = new List<string>();
+        if (!string.IsNullOrEmpty(res.enseignantId)) notificationUsers.Add(res.enseignantId);
+        if (!string.IsNullOrEmpty(res.responsableId) && !notificationUsers.Contains(res.responsableId)) notificationUsers.Add(res.responsableId);
+
+        foreach (var userId in notificationUsers)
+        {
+            var created = await _notification.CreateAsync(new CreateNotificationDto
+            {
+                utilisateurId = userId,
+                titre = "Emploi du temps modifié",
+                contenu = $"Un cours a été modifié pour le {res.jour:dd/MM/yyyy} de {res.hDeb:HH:mm} à {res.hFin:HH:mm}.",
+                type = "EmploiDuTemps",
+                lien = $"/planning?edt={res.numEd}"
+            });
+
+            var subs = await _pushSubscription.GetByUserAsync(userId);
+            var subList = subs.Select(s => new PushSubscription
+            {
+                endpoint = s.endpoint,
+                p256dh = s.p256dh,
+                auth = s.auth,
+                utilisateurId = s.utilisateurId
+            }).ToList();
+            await _pushService.SendToUserAsync(userId, created.titre, created.contenu, created.lien, subList);
+        }
+
+        // Cibler les étudiants par mention/niveau de l'EDT
+        var edtMentionIdsUpd = new List<int?>() { res.mentionId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+        var edtNiveauIdsUpd = new List<int?>() { res.niveauId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+
+        if (edtMentionIdsUpd.Any() || edtNiveauIdsUpd.Any())
+        {
+            var createdEtudiant = await _notification.CreateAsync(new CreateNotificationDto
+            {
+                utilisateurId = null,
+                titre = "Emploi du temps modifié",
+                contenu = $"Un cours a été modifié pour le {res.jour:dd/MM/yyyy} de {res.hDeb:HH:mm} à {res.hFin:HH:mm}.",
+                type = "EmploiDuTemps",
+                lien = $"/planning?edt={res.numEd}"
+            });
+
+            var targetSubs = await _pushSubscription.GetForTargetsAsync(edtMentionIdsUpd, edtNiveauIdsUpd);
+            var subListEtudiant = targetSubs.Select(s => new PushSubscription
+            {
+                endpoint = s.endpoint,
+                p256dh = s.p256dh,
+                auth = s.auth
+            }).ToList();
+
+            if (subListEtudiant.Count > 0)
+            {
+                await _pushService.SendToUserAsync(null, createdEtudiant.titre, createdEtudiant.contenu, createdEtudiant.lien, subListEtudiant);
+            }
+        }
+
         return true;
     }
 

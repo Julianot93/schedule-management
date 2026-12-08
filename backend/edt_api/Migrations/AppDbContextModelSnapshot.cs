@@ -211,6 +211,58 @@ namespace edt_api.Migrations
                     b.ToTable("CalendrierAcademiques");
                 });
 
+            modelBuilder.Entity("edt_api.models.CodeAccesEtudiant", b =>
+                {
+                    b.Property<string>("id")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("codeHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("codePrecedentHash")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("codeSalt")
+                        .IsRequired()
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("dateBlocage")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("dateCreation")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("dateDesactivation")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("dateExpiration")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("dateRenouvellement")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("estActive")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("mentionId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("niveauId")
+                        .HasColumnType("int");
+
+                    b.Property<int>("tentativesEchec")
+                        .HasColumnType("int");
+
+                    b.HasKey("id");
+
+                    b.HasIndex("mentionId");
+
+                    b.HasIndex("niveauId");
+
+                    b.ToTable("CodesAccesEtudiants");
+                });
+
             modelBuilder.Entity("edt_api.models.Disponibilite", b =>
                 {
                     b.Property<string>("numDispo")
@@ -414,12 +466,21 @@ namespace edt_api.Migrations
                     b.Property<bool>("IsDeleted")
                         .HasColumnType("tinyint(1)");
 
+                    b.Property<DateTime?>("cancellationDate")
+                        .HasColumnType("datetime(6)");
+
                     b.Property<DateTime>("dateMes")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<string>("edtId")
+                        .HasColumnType("varchar(36)");
 
                     b.Property<string>("enseignantId")
                         .IsRequired()
                         .HasColumnType("varchar(36)");
+
+                    b.Property<string>("reason")
+                        .HasColumnType("varchar(500)");
 
                     b.Property<string>("responsableId")
                         .IsRequired()
@@ -433,7 +494,13 @@ namespace edt_api.Migrations
                         .IsRequired()
                         .HasColumnType("longtext");
 
+                    b.Property<string>("type")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
                     b.HasKey("idMes");
+
+                    b.HasIndex("edtId");
 
                     b.HasIndex("enseignantId");
 
@@ -463,6 +530,149 @@ namespace edt_api.Migrations
                     b.HasKey("idNiv");
 
                     b.ToTable("Niveaux");
+                });
+
+            modelBuilder.Entity("edt_api.models.Notification", b =>
+                {
+                    b.Property<string>("idNotification")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("contenu")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("dateCreation")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("estLu")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("lien")
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("titre")
+                        .IsRequired()
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("type")
+                        .IsRequired()
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("utilisateurId")
+                        .HasColumnType("varchar(36)");
+
+                    b.HasKey("idNotification");
+
+                    b.ToTable("Notifications");
+                });
+
+            modelBuilder.Entity("edt_api.models.Publication", b =>
+                {
+                    b.Property<string>("idPublication")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateOnly>("dateDebut")
+                        .HasColumnType("date");
+
+                    b.Property<DateOnly>("dateFin")
+                        .HasColumnType("date");
+
+                    b.Property<string>("edtIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("mentionIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("niveauIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("pdfPath")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("published_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("semaine")
+                        .IsRequired()
+                        .HasColumnType("varchar(15)");
+
+                    b.Property<string>("status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<DateTime?>("updated_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("idPublication");
+
+                    b.ToTable("Publications");
+                });
+
+            modelBuilder.Entity("edt_api.models.PushSubscription", b =>
+                {
+                    b.Property<string>("id")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("EtudiantidUt")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("auth")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("codeAcces")
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<DateTime>("dateCreation")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("endpoint")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int?>("mentionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("niveauId")
+                        .HasColumnType("int");
+
+                    b.Property<string>("p256dh")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("userAgent")
+                        .HasColumnType("varchar(200)");
+
+                    b.Property<string>("utilisateurId")
+                        .HasColumnType("varchar(36)");
+
+                    b.HasKey("id");
+
+                    b.HasIndex("EtudiantidUt");
+
+                    b.HasIndex("mentionId");
+
+                    b.HasIndex("niveauId");
+
+                    b.ToTable("PushSubscriptions");
                 });
 
             modelBuilder.Entity("edt_api.models.Salle", b =>
@@ -566,6 +776,27 @@ namespace edt_api.Migrations
                     b.HasDiscriminator().HasValue("Enseignant");
                 });
 
+            modelBuilder.Entity("edt_api.models.Etudiant", b =>
+                {
+                    b.HasBaseType("edt_api.models.Utilisateur");
+
+                    b.Property<string>("codeAcces")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<int?>("mentionId")
+                        .HasColumnType("int");
+
+                    b.Property<int?>("niveauId")
+                        .HasColumnType("int");
+
+                    b.HasIndex("mentionId");
+
+                    b.HasIndex("niveauId");
+
+                    b.HasDiscriminator().HasValue("Etudiant");
+                });
+
             modelBuilder.Entity("edt_api.models.Responsable", b =>
                 {
                     b.HasBaseType("edt_api.models.Utilisateur");
@@ -601,6 +832,25 @@ namespace edt_api.Migrations
                         .IsRequired();
 
                     b.Navigation("utilisateur");
+                });
+
+            modelBuilder.Entity("edt_api.models.CodeAccesEtudiant", b =>
+                {
+                    b.HasOne("edt_api.models.Mention", "mention")
+                        .WithMany()
+                        .HasForeignKey("mentionId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.HasOne("edt_api.models.Niveau", "niveau")
+                        .WithMany()
+                        .HasForeignKey("niveauId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+
+                    b.Navigation("mention");
+
+                    b.Navigation("niveau");
                 });
 
             modelBuilder.Entity("edt_api.models.Disponibilite", b =>
@@ -713,6 +963,10 @@ namespace edt_api.Migrations
 
             modelBuilder.Entity("edt_api.models.Message", b =>
                 {
+                    b.HasOne("edt_api.models.Edt", "edt")
+                        .WithMany()
+                        .HasForeignKey("edtId");
+
                     b.HasOne("edt_api.models.Enseignant", "enseignant")
                         .WithMany("messages")
                         .HasForeignKey("enseignantId")
@@ -725,9 +979,49 @@ namespace edt_api.Migrations
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
 
+                    b.Navigation("edt");
+
                     b.Navigation("enseignant");
 
                     b.Navigation("responsable");
+                });
+
+            modelBuilder.Entity("edt_api.models.PushSubscription", b =>
+                {
+                    b.HasOne("edt_api.models.Etudiant", null)
+                        .WithMany("pushSubscriptions")
+                        .HasForeignKey("EtudiantidUt");
+
+                    b.HasOne("edt_api.models.Mention", "mention")
+                        .WithMany()
+                        .HasForeignKey("mentionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("edt_api.models.Niveau", "niveau")
+                        .WithMany()
+                        .HasForeignKey("niveauId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("mention");
+
+                    b.Navigation("niveau");
+                });
+
+            modelBuilder.Entity("edt_api.models.Etudiant", b =>
+                {
+                    b.HasOne("edt_api.models.Mention", "mention")
+                        .WithMany()
+                        .HasForeignKey("mentionId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.HasOne("edt_api.models.Niveau", "niveau")
+                        .WithMany()
+                        .HasForeignKey("niveauId")
+                        .OnDelete(DeleteBehavior.SetNull);
+
+                    b.Navigation("mention");
+
+                    b.Navigation("niveau");
                 });
 
             modelBuilder.Entity("edt_api.models.AnneeScolaire", b =>
@@ -779,6 +1073,11 @@ namespace edt_api.Migrations
                     b.Navigation("edts");
 
                     b.Navigation("messages");
+                });
+
+            modelBuilder.Entity("edt_api.models.Etudiant", b =>
+                {
+                    b.Navigation("pushSubscriptions");
                 });
 
             modelBuilder.Entity("edt_api.models.Responsable", b =>

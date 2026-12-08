@@ -1,0 +1,6 @@
+{
+  "name": "SchedConnect — Portail Académique IFT",
+  "description": "Plateforme publique dédiée aux étudiants et enseignants pour consulter les emplois du temps, cours et annonces officielles de l'établissement.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

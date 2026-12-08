@@ -19,10 +19,16 @@ public interface IUtilisateur
     Task<bool> importEnseignant(List<CreateEnseignantDto> enseignants);
     Task<EnseignantDto> registerAsync(RegisterEnseignantDto dto);
     Task<bool> checkEmailResponsable(string email);
+    Task<VerifyEmailResultDto> verifyEmailForActivationAsync(string email);
+    Task<bool> resetPasswordAsync(string email, string password);
+    Task<bool> sendVerificationCodeAsync(string email);
+    Task<bool> verifyCodeAndActivateAsync(string email, string code, string password, string activationToken);
+    Task<bool> verifyCodeOnlyAsync(string email, string code);
     Task<bool> updateAsync(string id, UpdateResponsableDto dto);
     Task<bool> updateTeacherAsync(string id, UpdateEnseignantDto dto);
     Task<bool> deleteAsync(string id);
     Task<bool> deleteTeacherAsync(string id);
+    Task<bool> setStatusAsync(string id, bool active);
     Task<bool> restoreAsync(string id);
     Task<bool> restoreTeacherAsync(string id);
     Task<bool> permanentDeleteAsync(string id);

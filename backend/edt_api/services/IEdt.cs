@@ -7,6 +7,7 @@ public interface IEdt
     Task<IEnumerable<EdtDto>> GetAllAsync(string id, DateOnly? startDate = null, DateOnly? endDate = null);
     Task<EdtDto> GetByIdAsync(string id);
     Task<IEnumerable<EdtDto>> GetEdtByWeek(string id, string week);
+    Task<IEnumerable<EdtDto>> GetTeacherScheduleAsync(string enseignantId, string? week = null);
     Task<EdtDto> AddAsync(CreateEdtDto dto);
     Task<bool> UpdateStatusAsync(string id);
     Task<bool> CancelAsync(string id);
