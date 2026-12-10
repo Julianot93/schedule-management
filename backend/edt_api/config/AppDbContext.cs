@@ -35,6 +35,7 @@ public class AppDbContext : DbContext
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<Etudiant> Etudiants => Set<Etudiant>();
     public DbSet<CodeAccesEtudiant> CodesAccesEtudiants => Set<CodeAccesEtudiant>();
+    public DbSet<TeacherActivationOtp> TeacherActivationOtps => Set<TeacherActivationOtp>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {

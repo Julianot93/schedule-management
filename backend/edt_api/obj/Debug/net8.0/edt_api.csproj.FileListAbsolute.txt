@@ -339,13 +339,7 @@
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/edt_api.sourcelink.json
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets.build.json
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets.development.json
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets/msbuild.edt_api.Microsoft.AspNetCore.StaticWebAssets.props
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets/msbuild.build.edt_api.props
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets/msbuild.buildMultiTargeting.edt_api.props
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets/msbuild.buildTransitive.edt_api.props
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets.pack.json
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/scopedcss/bundle/edt_api.styles.css
-/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/edt_api.csproj.CopyComplete
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/edt_api.dll
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/refint/edt_api.dll
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/edt_api.pdb
@@ -603,3 +597,12 @@
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/Resend.dll
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/BouncyCastle.Crypto.dll
 /home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/WebPush.dll
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/bin/Debug/net8.0/edt_api.staticwebassets.endpoints.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/rpswa.dswa.cache.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/rjimswa.dswa.cache.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/rjsmrazor.dswa.cache.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/rjsmcshtml.dswa.cache.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets.build.json.cache
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/staticwebassets.build.endpoints.json
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/swae.build.ex.cache
+/home/julianot/Desktop/Projects/schedule-management/backend/edt_api/obj/Debug/net8.0/edt_api.csproj.Up2Date

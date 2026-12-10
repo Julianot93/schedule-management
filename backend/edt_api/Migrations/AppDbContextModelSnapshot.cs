@@ -709,6 +709,42 @@ namespace edt_api.Migrations
                     b.ToTable("Salles");
                 });
 
+            modelBuilder.Entity("edt_api.models.TeacherActivationOtp", b =>
+                {
+                    b.Property<string>("Id")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<int>("AttemptCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsUsed")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Matricule")
+                        .IsRequired()
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<int>("MaxAttempts")
+                        .HasColumnType("int");
+
+                    b.Property<string>("OtpHash")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("UsedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("TeacherActivationOtps");
+                });
+
             modelBuilder.Entity("edt_api.models.Utilisateur", b =>
                 {
                     b.Property<string>("idUt")
@@ -769,7 +805,20 @@ namespace edt_api.Migrations
                 {
                     b.HasBaseType("edt_api.models.Utilisateur");
 
+                    b.Property<DateTime?>("ActivationDate")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("ActivationStatus")
+                        .HasColumnType("longtext");
+
+                    b.Property<bool>("HasActivatedAccount")
+                        .HasColumnType("tinyint(1)");
+
                     b.Property<string>("grade")
+                        .IsRequired()
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("matricule")
                         .IsRequired()
                         .HasColumnType("varchar(50)");
 

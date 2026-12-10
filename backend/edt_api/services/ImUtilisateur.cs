@@ -293,6 +293,7 @@ public class ImUtilisateur : IUtilisateur
     {
         var res = new Enseignant()
         {
+            matricule = dto.matricule,
             nom = dto.nom,
             prenom = dto.prenom,
             telephone = dto.phone,
@@ -303,15 +304,34 @@ public class ImUtilisateur : IUtilisateur
         };
     
 
+        _db.Enseignants.Add(res);
+        await _db.SaveChangesAsync();
+
+        // Create Authentification record with email (no password yet)
+        var auth = new Authentification
+        {
+            email = dto.email,
+            utilisateurId = res.idUt,
+            mdp = "", // Empty password - will be set during activation
+            isActive = false,
+            status = "En attente"
+        };
+        _db.Authentifications.Add(auth);
+        await _db.SaveChangesAsync();
+
         return new EnseignantDto(
             res.idUt,
+            res.matricule,
             res.nom,
             res.prenom,
             res.telephone,
             res.grade,
             res.genre,
             res.adresse,
-            ""
+            dto.email,
+            res.HasActivatedAccount,
+            res.ActivationStatus,
+            res.ActivationDate
         );
     }
 
@@ -340,15 +360,17 @@ public class ImUtilisateur : IUtilisateur
         var enseignant = await _db.Enseignants.FirstAsync(e => e.idUt == auth.utilisateurId);
         res.Add(new EnseignantDto(
             enseignant.idUt,
+            enseignant.matricule,
             enseignant.nom,
             enseignant.prenom,
             enseignant.telephone,
             enseignant.grade,
             enseignant.genre,
             enseignant.adresse,
-            ""
-            // checked_info.Authentifications.Select(e => e.email)
-            // auth.email
+            "",
+            enseignant.HasActivatedAccount,
+            enseignant.ActivationStatus,
+            enseignant.ActivationDate
         ));
 
         return res.First();
@@ -584,5 +606,267 @@ public async Task<bool> sendVerificationCodeAsync(string email)
             .Include(r => r.Authentifications)
             .ToListAsync();
         return _mapper.Map<IEnumerable<EnseignantDto>>(res);
+    }
+
+    // Teacher self-activation methods
+    public async Task<TeacherIdentityCheckResultDto> CheckTeacherIdentityAsync(string matricule, string email)
+    {
+        // Normalize inputs
+        matricule = matricule?.Trim().ToUpper() ?? string.Empty;
+        email = email?.Trim().ToLower() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(matricule) || string.IsNullOrEmpty(email))
+        {
+            return new TeacherIdentityCheckResultDto(false, "Matricule et email sont requis.");
+        }
+
+        // Find teacher by matricule (case-insensitive)
+        var teacher = await _db.Enseignants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(e => e.matricule.ToUpper() == matricule);
+
+        if (teacher == null)
+        {
+            // Generic message to prevent enumeration
+            return new TeacherIdentityCheckResultDto(false, "Aucun enseignant ne correspond à ces informations.");
+        }
+
+        // Check if email matches
+        var auth = await _db.Authentifications
+            .FirstOrDefaultAsync(a => a.utilisateurId == teacher.idUt && a.email.ToLower() == email);
+
+        if (auth == null)
+        {
+            // Generic message to prevent enumeration
+            return new TeacherIdentityCheckResultDto(false, "Aucun enseignant ne correspond à ces informations.");
+        }
+
+        // Check if already activated
+        if (teacher.HasActivatedAccount || !string.IsNullOrEmpty(auth.mdp))
+        {
+            return new TeacherIdentityCheckResultDto(false, "Ce compte a déjà été activé. Veuillez vous connecter.");
+        }
+
+        // Check if teacher is eligible for activation
+        if (teacher.IsDeleted)
+        {
+            return new TeacherIdentityCheckResultDto(false, "Cet enseignant n'est pas éligible à l'activation.");
+        }
+
+        return new TeacherIdentityCheckResultDto(true, "Informations vérifiées avec succès.", new TeacherIdentityInfoDto(
+            teacher.idUt,
+            teacher.matricule,
+            teacher.nom,
+            teacher.prenom,
+            auth.email,
+            teacher.grade,
+            teacher.HasActivatedAccount,
+            teacher.ActivationStatus ?? "PENDING"
+        ));
+    }
+
+    public async Task<SendOtpResultDto> SendTeacherOtpAsync(string matricule, string email)
+    {
+        matricule = matricule?.Trim().ToUpper() ?? string.Empty;
+        email = email?.Trim().ToLower() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(matricule) || string.IsNullOrEmpty(email))
+        {
+            return new SendOtpResultDto(false, "Matricule et email sont requis.");
+        }
+
+        // Verify teacher exists and matches
+        var teacher = await _db.Enseignants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(e => e.matricule.ToUpper() == matricule);
+
+        if (teacher == null)
+        {
+            return new SendOtpResultDto(false, "Aucun enseignant ne correspond à ces informations.");
+        }
+
+        var auth = await _db.Authentifications
+            .FirstOrDefaultAsync(a => a.utilisateurId == teacher.idUt && a.email.ToLower() == email);
+
+        if (auth == null)
+        {
+            return new SendOtpResultDto(false, "Aucun enseignant ne correspond à ces informations.");
+        }
+
+        if (teacher.HasActivatedAccount || !string.IsNullOrEmpty(auth.mdp))
+        {
+            return new SendOtpResultDto(false, "Ce compte a déjà été activé. Veuillez vous connecter.");
+        }
+
+        // Check rate limiting - prevent too many OTP requests
+        var recentOtp = await _db.TeacherActivationOtps
+            .Where(o => o.Matricule == matricule && o.CreatedAt > DateTime.UtcNow.AddMinutes(-2))
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (recentOtp != null)
+        {
+            return new SendOtpResultDto(false, "Veuillez patienter avant de demander un nouveau code.");
+        }
+
+        // Generate 6-digit OTP
+        var otp = RandomNumberGenerator.GetInt32(100000, 1000000).ToString();
+        
+        // Hash the OTP for secure storage
+        var hasher = new PasswordHasher<TeacherActivationOtp>();
+        var otpHash = hasher.HashPassword(null!, otp);
+
+        // Create OTP record
+        var otpRecord = new TeacherActivationOtp
+        {
+            Matricule = matricule,
+            OtpHash = otpHash,
+            ExpiresAt = DateTime.UtcNow.AddMinutes(5),
+            MaxAttempts = 5
+        };
+
+        _db.TeacherActivationOtps.Add(otpRecord);
+        await _db.SaveChangesAsync();
+
+        // Send OTP via email
+        await _email.SendVerificationCodeAsync(email, otp);
+
+        return new SendOtpResultDto(true, "Code OTP envoyé par email.", matricule);
+    }
+
+    public async Task<VerifyOtpResultDto> VerifyTeacherOtpAsync(string matricule, string code)
+    {
+        matricule = matricule?.Trim().ToUpper() ?? string.Empty;
+        code = code?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrEmpty(matricule) || string.IsNullOrEmpty(code))
+        {
+            return new VerifyOtpResultDto(false, "Matricule et code sont requis.", matricule);
+        }
+
+        // Find the latest valid OTP for this matricule
+        var otpRecord = await _db.TeacherActivationOtps
+            .Where(o => o.Matricule == matricule && !o.IsUsed && o.ExpiresAt > DateTime.UtcNow)
+            .OrderByDescending(o => o.CreatedAt)
+            .FirstOrDefaultAsync();
+
+        if (otpRecord == null)
+        {
+            return new VerifyOtpResultDto(false, "Code OTP invalide ou expiré.", matricule);
+        }
+
+        // Check attempt limit
+        if (otpRecord.AttemptCount >= otpRecord.MaxAttempts)
+        {
+            return new VerifyOtpResultDto(false, "Trop de tentatives. Demandez un nouveau code.", matricule);
+        }
+
+        // Verify OTP hash
+        var hasher = new PasswordHasher<TeacherActivationOtp>();
+        var result = hasher.VerifyHashedPassword(otpRecord, otpRecord.OtpHash, code);
+
+        otpRecord.AttemptCount++;
+        await _db.SaveChangesAsync();
+
+        if (result != PasswordVerificationResult.Success)
+        {
+            return new VerifyOtpResultDto(false, "Code OTP invalide.", matricule);
+        }
+
+        // Mark OTP as used
+        otpRecord.IsUsed = true;
+        otpRecord.UsedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+
+        return new VerifyOtpResultDto(true, "Code OTP vérifié avec succès.", matricule);
+    }
+
+    public async Task<ActivateTeacherResultDto> ActivateTeacherAsync(string matricule, string password, string code = "")
+    {
+        matricule = matricule?.Trim().ToUpper() ?? string.Empty;
+        password = password ?? string.Empty;
+
+        if (string.IsNullOrEmpty(matricule) || string.IsNullOrEmpty(password))
+        {
+            return new ActivateTeacherResultDto(false, "Tous les champs sont requis.");
+        }
+
+        if (password.Length < 8)
+        {
+            return new ActivateTeacherResultDto(false, "Le mot de passe doit contenir au moins 8 caractères.");
+        }
+
+        // Verify OTP was recently used (verified in step 3)
+        var otpRecord = await _db.TeacherActivationOtps
+            .Where(o => o.Matricule == matricule && o.IsUsed && o.UsedAt > DateTime.UtcNow.AddMinutes(-10))
+            .OrderByDescending(o => o.UsedAt)
+            .FirstOrDefaultAsync();
+
+        if (otpRecord == null)
+        {
+            return new ActivateTeacherResultDto(false, "Code OTP invalide ou non vérifié. Veuillez recommencer le processus.");
+        }
+
+        // Find teacher
+        var teacher = await _db.Enseignants
+            .IgnoreQueryFilters()
+            .FirstOrDefaultAsync(e => e.matricule.ToUpper() == matricule);
+
+        if (teacher == null)
+        {
+            return new ActivateTeacherResultDto(false, "Enseignant introuvable.");
+        }
+
+        // Find auth record
+        var auth = await _db.Authentifications
+            .FirstOrDefaultAsync(a => a.utilisateurId == teacher.idUt);
+
+        if (auth == null)
+        {
+            return new ActivateTeacherResultDto(false, "Compte d'authentification introuvable.");
+        }
+
+        if (teacher.HasActivatedAccount || !string.IsNullOrEmpty(auth.mdp))
+        {
+            return new ActivateTeacherResultDto(false, "Ce compte a déjà été activé.");
+        }
+
+        // Hash password
+        var hasher = new PasswordHasher<Authentification>();
+        auth.mdp = hasher.HashPassword(auth, password);
+        auth.isActive = true;
+        auth.status = "Actif";
+
+        // Update teacher activation status
+        teacher.HasActivatedAccount = true;
+        teacher.ActivationDate = DateTime.UtcNow;
+        teacher.ActivationStatus = "ACTIVATED";
+
+        await _db.SaveChangesAsync();
+
+        // Generate JWT token for immediate login
+        var claims = new[]
+        {
+            new Claim("userId", teacher.idUt),
+            new Claim("email", auth.email),
+            new Claim("role", "Enseignant")
+        };
+
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
+        var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
+
+        var token = new JwtSecurityToken(
+            issuer: _config["Jwt:Issuer"],
+            audience: _config["Jwt:Audience"],
+            claims: claims,
+            expires: DateTime.Now.AddHours(2),
+            signingCredentials: creds
+        );
+
+        string jwtToken = new JwtSecurityTokenHandler().WriteToken(token);
+
+        var authDto = new AuthDto(auth.email, "Enseignant", jwtToken);
+
+        return new ActivateTeacherResultDto(true, "Compte activé avec succès.", authDto);
     }
 }

@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import Swal from "sweetalert2";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../../hooks/api";
 import Office from "../../assets/espace-de-travail.png";
 import {
@@ -13,6 +13,7 @@ import {
   EyeOff,
   RotateCw,
   CheckCircle2,
+  User,
 } from "lucide-react";
 
 const swalTheme = {
@@ -25,13 +26,14 @@ const CODE_LENGTH = 6;
 export default function ForgotPassword() {
   const [form, setForm] = useState({
     email: "",
+    matricule: "",
     code: "",
     token: "",
     password: "",
     confirmPassword: "",
   });
   const [digits, setDigits] = useState(Array(CODE_LENGTH).fill(""));
-  const [step, setStep] = useState("email"); // "email" | "code" | "password"
+  const [step, setStep] = useState("email");
   const [loading, setLoading] = useState(false);
   const [verifyingCode, setVerifyingCode] = useState(false);
   const [codeValid, setCodeValid] = useState(false);
@@ -40,18 +42,25 @@ export default function ForgotPassword() {
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirm, setShowConfirm] = useState(false);
   const [isFirstLogin, setIsFirstLogin] = useState(false);
+  const [isTeacherActivation, setIsTeacherActivation] = useState(false);
 
   const inputsRef = useRef([]);
   const lastAttemptedCodeRef = useRef("");
   const transitionTimeoutRef = useRef(null);
   const location = useLocation();
+  const navigate = useNavigate();
 
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const type = params.get("type");
+    const role = params.get("role");
     const firstLogin = type === "first-login";
+    const teacherActivation = role === "teacher" || type === "teacher-activation";
     setIsFirstLogin(firstLogin);
-    document.title = firstLogin
+    setIsTeacherActivation(teacherActivation);
+    document.title = teacherActivation
+      ? "Activation enseignant - SchedConnect"
+      : firstLogin
       ? "Activation de compte - SchedConnect"
       : "Réinitialisation - SchedConnect";
   }, [location]);
@@ -73,7 +82,26 @@ export default function ForgotPassword() {
   }, []);
 
   const handleChange = (e) => {
-    setForm((prev) => ({ ...prev, [e.target.name]: e.target.value }));
+    const { name, value } = e.target;
+    setForm((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const resetAllToEmail = () => {
+    if (transitionTimeoutRef.current) {
+      clearTimeout(transitionTimeoutRef.current);
+    }
+    lastAttemptedCodeRef.current = "";
+    setCodeValid(false);
+    setStep("email");
+    setDigits(Array(CODE_LENGTH).fill(""));
+    setForm({
+      email: "",
+      matricule: "",
+      code: "",
+      token: "",
+      password: "",
+      confirmPassword: "",
+    });
   };
 
   // --- ÉTAPE 1 : Envoi du code par email ---
@@ -86,6 +114,16 @@ export default function ForgotPassword() {
         icon: "error",
         title: "Erreur",
         text: "Veuillez saisir votre email !",
+      });
+      return;
+    }
+
+    if (isTeacherActivation && !form.matricule) {
+      Swal.fire({
+        ...swalTheme,
+        icon: "error",
+        title: "Erreur",
+        text: "Veuillez saisir votre matricule !",
       });
       return;
     }
@@ -103,9 +141,23 @@ export default function ForgotPassword() {
 
     setLoading(true);
     try {
-      const response = await api.post("user/auth/send-code", {
-        email: form.email,
-      });
+      let response;
+      if (isTeacherActivation) {
+        response = await api.post("/teacher-auth/check-identity", {
+          Matricule: form.matricule.toUpperCase(),
+          Email: form.email,
+        });
+        if (response.data.success) {
+          response = await api.post("/teacher-auth/send-otp", {
+            Matricule: form.matricule.toUpperCase(),
+            Email: form.email,
+          });
+        }
+      } else {
+        response = await api.post("user/auth/send-code", {
+          email: form.email,
+        });
+      }
 
       if (response.data.success) {
         lastAttemptedCodeRef.current = "";
@@ -118,16 +170,20 @@ export default function ForgotPassword() {
         Swal.fire({
           ...swalTheme,
           icon: "error",
-          title: "Email non trouvé",
+          title: isTeacherActivation ? "Enseignant non trouvé" : "Email non trouvé",
           text:
             response.data.message ||
-            "Cet email n'existe pas dans notre système.",
+            (isTeacherActivation
+              ? "Aucun enseignant ne correspond à ces informations."
+              : "Cet email n'existe pas dans notre système."),
         });
       }
     } catch (error) {
       let errorMessage = "Erreur lors de l'envoi du code.";
       if (error.response?.status === 404) {
-        errorMessage = "Cet email n'existe pas dans notre système.";
+        errorMessage = isTeacherActivation
+          ? "Aucun enseignant ne correspond à ces informations."
+          : "Cet email n'existe pas dans notre système.";
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
@@ -146,9 +202,17 @@ export default function ForgotPassword() {
     if (cooldown > 0 || loading || verifyingCode || resending) return;
     setResending(true);
     try {
-      const response = await api.post("user/auth/send-code", {
-        email: form.email,
-      });
+      let response;
+      if (isTeacherActivation) {
+        response = await api.post("/teacher-auth/send-otp", {
+          Matricule: form.matricule.toUpperCase(),
+          Email: form.email,
+        });
+      } else {
+        response = await api.post("user/auth/send-code", {
+          email: form.email,
+        });
+      }
       if (response.data.success) {
         lastAttemptedCodeRef.current = "";
         setCodeValid(false);
@@ -182,61 +246,7 @@ export default function ForgotPassword() {
     }
   };
 
-  const handleVerifyEmail = async (e) => {
-    e.preventDefault();
-
-    if (!form.email) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Veuillez saisir votre email !",
-      });
-      return;
-    }
-
-    setLoading(true);
-    try {
-      const response = await api.post("user/auth/verify", {
-        email: form.email,
-      });
-
-      if (response.data.success) {
-        setStep("password");
-        Swal.fire({
-          ...swalTheme,
-          icon: "success",
-          title: "Email vérifié",
-          text: "Vous pouvez maintenant réinitialiser votre mot de passe.",
-        });
-      } else {
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: "Email non trouvé",
-          text:
-            response.data.message ||
-            "Cet email n'existe pas dans notre système.",
-        });
-      }
-    } catch (error) {
-      let errorMessage = "Erreur lors de la vérification de l'email.";
-      if (error.response?.status === 404)
-        errorMessage = "Cet email n'existe pas dans notre système.";
-      else if (error.response?.data?.message)
-        errorMessage = error.response.data.message;
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: errorMessage,
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // --- ÉTAPE 2 : Vérification automatique ou manuelle du code à 6 chiffres ---
+  // --- ÉTAPE 2 : Vérification du code ---
   const verifyCodeValue = useCallback(
     async (codeToVerify) => {
       if (!codeToVerify || codeToVerify.length !== CODE_LENGTH) {
@@ -252,13 +262,19 @@ export default function ForgotPassword() {
       setVerifyingCode(true);
       setCodeValid(false);
       try {
-        const response = await api.post("user/auth/verify-code", {
-          email: form.email,
-          code: codeToVerify,
-          verifyOnly: true,
-        });
-
-        console.log("Response from verify-code:", response);
+        let response;
+        if (isTeacherActivation) {
+          response = await api.post("/teacher-auth/verify-otp", {
+            Matricule: form.matricule.toUpperCase(),
+            Code: codeToVerify,
+          });
+        } else {
+          response = await api.post("user/auth/verify-code", {
+            email: form.email,
+            code: codeToVerify,
+            verifyOnly: true,
+          });
+        }
 
         if (response.data.success) {
           const returnedToken =
@@ -305,7 +321,7 @@ export default function ForgotPassword() {
         setVerifyingCode(false);
       }
     },
-    [form.email],
+    [form.email, form.matricule, isTeacherActivation],
   );
 
   const handleVerifyCode = async (e) => {
@@ -315,14 +331,10 @@ export default function ForgotPassword() {
     await verifyCodeValue(code);
   };
 
-  // Déclenche automatiquement la vérification dès que les 6 chiffres sont remplis
   useEffect(() => {
     if (step !== "code" || codeValid || verifyingCode || resending) return;
     const joined = digits.join("");
-    if (
-      joined.length === CODE_LENGTH &&
-      lastAttemptedCodeRef.current !== joined
-    ) {
+    if (joined.length === CODE_LENGTH && lastAttemptedCodeRef.current !== joined) {
       lastAttemptedCodeRef.current = joined;
       verifyCodeValue(joined);
     }
@@ -374,7 +386,7 @@ export default function ForgotPassword() {
     }
   };
 
-  // --- ÉTAPE 3 : Soumission du mot de passe après code validé ---
+  // --- ÉTAPE 3 : Soumission du mot de passe ---
   const handleSubmitPassword = async (e) => {
     e.preventDefault();
 
@@ -398,7 +410,7 @@ export default function ForgotPassword() {
       return;
     }
 
-    if (!form.token) {
+    if (!form.token && !isTeacherActivation) {
       Swal.fire({
         ...swalTheme,
         icon: "error",
@@ -411,20 +423,31 @@ export default function ForgotPassword() {
 
     setLoading(true);
     try {
-      const response = await api.post("user/auth/verify-code", {
-        email: form.email,
-        code: form.code,
-        password: form.password,
-        passwordConfirmation: form.confirmPassword,
-        activationToken: form.token,
-      });
+      let response;
+      if (isTeacherActivation) {
+        response = await api.post("/teacher-auth/activate", {
+          Matricule: form.matricule.toUpperCase(),
+          Code: form.code,
+          Password: form.password,
+          PasswordConfirmation: form.confirmPassword,
+          Client: "web",
+        });
+      } else {
+        response = await api.post("user/auth/verify-code", {
+          email: form.email,
+          code: form.code,
+          password: form.password,
+          passwordConfirmation: form.confirmPassword,
+          activationToken: form.token,
+        });
+      }
 
       if (response.data.success) {
         Swal.fire({
           ...swalTheme,
           icon: "success",
-          title: isFirstLogin ? "Compte activé !" : "Mot de passe mis à jour",
-          text: isFirstLogin
+          title: isFirstLogin || isTeacherActivation ? "Compte activé !" : "Mot de passe mis à jour",
+          text: isFirstLogin || isTeacherActivation
             ? "Votre mot de passe a été défini et votre compte est activé. Vous pouvez maintenant vous connecter."
             : "Votre mot de passe a été modifié avec succès !",
         }).then(() => {
@@ -455,26 +478,17 @@ export default function ForgotPassword() {
     }
   };
 
-  const resetAllToEmail = () => {
-    if (transitionTimeoutRef.current) {
-      clearTimeout(transitionTimeoutRef.current);
-    }
-    lastAttemptedCodeRef.current = "";
-    setCodeValid(false);
-    setStep("email");
-    setDigits(Array(CODE_LENGTH).fill(""));
-    setForm({
-      email: "",
-      code: "",
-      token: "",
-      password: "",
-      confirmPassword: "",
-    });
-  };
-
-  const pageTitle = isFirstLogin
+  const pageTitle = isTeacherActivation
+    ? "Activation compte enseignant"
+    : isFirstLogin
     ? "Activation de compte"
     : "Réinitialisation du mot de passe";
+
+  const pageSubtitle = isTeacherActivation
+    ? "Saisissez votre matricule et email pour activer votre accès enseignant"
+    : isFirstLogin
+    ? "Saisissez l'email fourni par votre administrateur. Un code de vérification vous sera envoyé pour activer votre accès."
+    : "Saisissez votre email enregistré pour vérifier votre compte et définir un nouveau mot de passe.";
 
   const inputStyle = {
     backgroundColor: "#f5f7fc",
@@ -516,12 +530,39 @@ export default function ForgotPassword() {
               </h2>
             </div>
 
-            {/* 1. Email */}
+            {/* 1. Email (+ Matricule pour enseignant) */}
             {step === "email" && (
-              <form
-                onSubmit={isFirstLogin ? handleSendCode : handleVerifyEmail}
-                className="space-y-4"
-              >
+              <form onSubmit={handleSendCode} className="space-y-4">
+                {isTeacherActivation && (
+                  <div>
+                    <label
+                      style={{ color: "#19256c" }}
+                      className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
+                    >
+                      Matricule enseignant
+                    </label>
+                    <div className="relative">
+                      <div
+                        style={{ color: "#64748b" }}
+                        className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none"
+                      >
+                        <User className="w-4 h-4" />
+                      </div>
+                      <input
+                        type="text"
+                        name="matricule"
+                        value={form.matricule}
+                        onChange={handleChange}
+                        required
+                        style={inputStyle}
+                        className={inputClass}
+                        placeholder="EX: ENS-2024-001"
+                        autoComplete="off"
+                      />
+                    </div>
+                  </div>
+                )}
+
                 <div>
                   <label
                     style={{ color: "#19256c" }}
@@ -564,9 +605,7 @@ export default function ForgotPassword() {
                     <span style={{ color: "#19256c" }} className="font-bold">
                       Information :{" "}
                     </span>
-                    {isFirstLogin
-                      ? "Saisissez l'email fourni par votre administrateur. Un code de vérification vous sera envoyé pour activer votre accès."
-                      : "Saisissez votre email enregistré pour vérifier votre compte et définir un nouveau mot de passe."}
+                    {pageSubtitle}
                   </p>
                 </div>
 
@@ -578,14 +617,16 @@ export default function ForgotPassword() {
                 >
                   {loading
                     ? "Envoi en cours..."
+                    : isTeacherActivation
+                    ? "Vérifier et envoyer le code"
                     : isFirstLogin
-                      ? "Envoyer le code de vérification"
-                      : "Vérifier mon email"}
+                    ? "Envoyer le code de vérification"
+                    : "Vérifier mon email"}
                 </button>
               </form>
             )}
 
-            {/* 2. Vérification automatique à 6 chiffres */}
+            {/* 2. Vérification du code à 6 chiffres */}
             {step === "code" && (
               <form onSubmit={handleVerifyCode} className="space-y-5">
                 <div
@@ -662,8 +703,8 @@ export default function ForgotPassword() {
                           codeValid
                             ? "bg-emerald-50 border-emerald-500 text-emerald-700 focus:ring-emerald-500/20 focus:border-emerald-500"
                             : digit
-                              ? "bg-white border-[#19256c] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c]"
-                              : "bg-[#f5f7fc] border-[#e2e8f0] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c] focus:bg-white"
+                            ? "bg-white border-[#19256c] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                            : "bg-[#f5f7fc] border-[#e2e8f0] text-[#19256c] focus:ring-[#19256c]/20 focus:border-[#19256c] focus:bg-white"
                         }`}
                       />
                     ))}
@@ -703,7 +744,7 @@ export default function ForgotPassword() {
             {/* 3. Modification / Création du mot de passe */}
             {step === "password" && (
               <form onSubmit={handleSubmitPassword} className="space-y-4">
-                {isFirstLogin && (
+                {(isFirstLogin || isTeacherActivation) && (
                   <div
                     style={{
                       backgroundColor: "#f5f7fc",
@@ -713,7 +754,9 @@ export default function ForgotPassword() {
                   >
                     <span className="flex items-center gap-2 font-semibold text-[#19256c]">
                       <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                      {form.email}
+                      {isTeacherActivation
+                        ? `${form.matricule} • ${form.email}`
+                        : form.email}
                     </span>
                     <button
                       type="button"
@@ -729,7 +772,7 @@ export default function ForgotPassword() {
                   </div>
                 )}
 
-                {!isFirstLogin && (
+                {!isFirstLogin && !isTeacherActivation && (
                   <div>
                     <label
                       style={{ color: "#19256c" }}
@@ -765,7 +808,7 @@ export default function ForgotPassword() {
                     style={{ color: "#19256c" }}
                     className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
                   >
-                    {isFirstLogin
+                    {isFirstLogin || isTeacherActivation
                       ? "Créer un mot de passe"
                       : "Nouveau mot de passe"}
                   </label>
@@ -853,9 +896,9 @@ export default function ForgotPassword() {
                 >
                   {loading
                     ? "Enregistrement..."
-                    : isFirstLogin
-                      ? "Activer mon compte"
-                      : "Enregistrer le mot de passe"}
+                    : isFirstLogin || isTeacherActivation
+                    ? "Activer mon compte"
+                    : "Enregistrer le mot de passe"}
                 </button>
 
                 <button
@@ -879,13 +922,13 @@ export default function ForgotPassword() {
               style={{ color: "#64748b" }}
               className="mt-6 text-center text-xs"
             >
-              {isFirstLogin ? "Déjà un compte ? " : "Retour à la "}
+              {isFirstLogin || isTeacherActivation ? "Déjà un compte ? " : "Retour à la "}
               <Link
                 to="/login"
                 style={{ color: "#dea400" }}
                 className="font-bold hover:underline"
               >
-                {isFirstLogin ? "Se connecter" : "Page de connexion"}
+                {isFirstLogin || isTeacherActivation ? "Se connecter" : "Page de connexion"}
               </Link>
             </p>
           </div>
@@ -913,14 +956,17 @@ export default function ForgotPassword() {
               }}
               className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-3"
             >
-              Sécurité et accès
+              {isTeacherActivation ? "Espace enseignant" : "Sécurité et accès"}
             </span>
             <h3 style={{ color: "#ffffff" }} className="font-bold text-lg">
-              Sécurité et Accès Simplifiés
+              {isTeacherActivation
+                ? "Activation de votre compte enseignant"
+                : "Sécurité et Accès Simplifiés"}
             </h3>
             <p className="text-indigo-100/80 text-xs mt-2 max-w-xs leading-relaxed">
-              Activez votre compte en toute sécurité grâce à un code de
-              vérification envoyé par email.
+              {isTeacherActivation
+                ? "Activez votre compte grâce à votre matricule et un code envoyé par email."
+                : "Activez votre compte en toute sécurité grâce à un code de vérification envoyé par email."}
             </p>
           </div>
         </div>

@@ -44,6 +44,30 @@ export const permissionsByRole = {
     export: true,
     import: false,
   },
+
+  teacher: {
+    dashboard: true,
+    class: false,
+    teacher: false,
+    subject: false,
+    user: false,
+    profil: true,
+    stats: false,
+    config: false,
+    audit: false,
+    corbeille: false,
+    demoMessages: false,
+    annonces: false,
+    accessCodes: false,
+
+    addPlanning: false,
+    add: false,
+    edit: false,
+    delete: false,
+    view: true,
+    export: false,
+    import: false,
+  },
 };
 
 export const can = (role, action) => {

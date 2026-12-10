@@ -1,105 +1,100 @@
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import Office from "../../assets/espace-de-travail.png";
-import { useEffect, useState } from "react";
-import { XCircle, Mail, Lock } from "lucide-react";
-import api from "../../hooks/api";
+import { useEffect, useRef, useState } from "react";
+import { Mail, Lock, Eye, EyeOff } from "lucide-react";
+import { toast } from "sonner";
+import { useAuth } from "../../context/AuthContext";
 
-const Login = ({ setIsAuthentificated }) => {
-  const [showAlert, setShowAlert] = useState(false);
-  const [error, setError] = useState(null);
+const MIN_LOADING_MS = 600;
+
+const Login = () => {
+  const { login } = useAuth();
+  const [role, setRole] = useState("admin");
+  const [showPassword, setShowPassword] = useState(false);
+
   const [user, setUser] = useState({
     email: "",
     mdp: "",
-    client: "web",
   });
-  const [loading, setLoading] = useState(false);
 
-  const navigate = useNavigate();
+  const [loading, setLoading] = useState(false);
+  const timeoutRef = useRef(null);
 
   useEffect(() => {
     document.title = "Connexion - SchedConnect";
+
+    return () => {
+      if (timeoutRef.current) {
+        clearTimeout(timeoutRef.current);
+      }
+    };
   }, []);
+
+  const waitMinDuration = (startTime) => {
+    const elapsed = Date.now() - startTime;
+    const remaining = Math.max(0, MIN_LOADING_MS - elapsed);
+
+    if (remaining === 0) {
+      return Promise.resolve();
+    }
+
+    return new Promise((resolve) => {
+      timeoutRef.current = setTimeout(resolve, remaining);
+    });
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (loading) return;
+
     setLoading(true);
+    const startTime = Date.now();
 
     try {
-      const rep = await api.post("/user/login", user);
-      if (rep.data) {
-        setTimeout(() => {
-          setIsAuthentificated(true);
-          navigate("/dashboard");
-          setLoading(false);
-        }, 1500);
+      const result = await login(user, role);
+      await waitMinDuration(startTime);
+
+      console.log("Login result:", role); // Log the result for debugging
+
+      if (result.success) {
+        // toast.success("Connexion réussie", {
+        //   description: "Bienvenue sur SchedConnect !",
+        // });
+        // PublicRoute will handle redirect based on actual role from backend
       } else {
-        setLoading(false);
+        toast.error("Connexion impossible", {
+          description: result.message || "Veuillez vérifier vos identifiants.",
+        });
       }
     } catch (err) {
+      await waitMinDuration(startTime);
+
+      const message =
+        err.response?.data?.message ||
+        (typeof err.response?.data === "string" ? err.response.data : null) ||
+        "Identifiants incorrects ou erreur serveur.";
+
+      toast.error("Échec de connexion", {
+        description: message,
+        duration: 5000,
+      });
+    } finally {
       setLoading(false);
-      if (err.response) {
-        setError(err.response.data);
-      } else {
-        setError(err.message);
-      }
-      setShowAlert(true);
     }
   };
 
   const handleChange = (e) => {
     const { name, value } = e.target;
-    setUser((prev) => ({ ...prev, [name]: value }));
+    setUser((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
   };
 
   return (
-    <div
-      style={{ backgroundColor: "#f5f7fc" }}
-      className="flex items-center justify-center min-h-screen px-4 py-8 font-sans"
-    >
-      {/* Modal d'erreur */}
-      {showAlert && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#19256c]/40 backdrop-blur-xs px-4">
-          <div
-            style={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0" }}
-            className="rounded-2xl shadow-2xl p-7 w-full max-w-sm text-center border"
-          >
-            <div className="flex justify-center mb-4">
-              <div className="bg-rose-50 border border-rose-100 p-3 rounded-2xl">
-                <XCircle className="text-rose-600 w-7 h-7" />
-              </div>
-            </div>
-
-            <h2
-              style={{ color: "#19256c" }}
-              className="text-lg font-bold tracking-tight mb-1"
-            >
-              Erreur de connexion
-            </h2>
-
-            <p style={{ color: "#64748b" }} className="text-sm mb-6">
-              {typeof error === "string"
-                ? error
-                : "Identifiants incorrects ou erreur serveur."}
-            </p>
-
-            <button
-              type="button"
-              onClick={() => setShowAlert(false)}
-              style={{ backgroundColor: "#19256c", color: "#ffffff" }}
-              className="w-full py-2.5 hover:opacity-95 font-semibold text-sm rounded-xl shadow-sm transition-all cursor-pointer"
-            >
-              Compris
-            </button>
-          </div>
-        </div>
-      )}
-
-      {/* Conteneur principal */}
-      <div
-        style={{ backgroundColor: "#ffffff", borderColor: "#e2e8f0" }}
-        className="flex w-full max-w-4xl rounded-3xl overflow-hidden shadow-xl border"
-      >
-        {/* Colonne formulaire */}
+    <div className="flex items-center justify-center min-h-screen px-4 py-8 bg-[#f5f7fc] font-sans">
+      <div className="flex w-full max-w-4xl bg-white rounded-3xl overflow-hidden shadow-xl border border-[#e2e8f0]">
+        {/* Panneau gauche : Formulaire */}
         <div className="flex w-full md:w-1/2 items-center justify-center p-8 sm:p-11">
           <div className="w-full max-w-md">
             <div className="flex flex-col items-center mb-8 text-center">
@@ -108,101 +103,157 @@ const Login = ({ setIsAuthentificated }) => {
                 alt="SchedConnect"
                 className="w-20 h-20 mb-3 object-contain"
               />
-              <span
-                style={{ color: "#19256c" }}
-                className="font-extrabold text-3xl tracking-tight"
-              >
-                Sched<span style={{ color: "#dea400" }}>Connect</span>
+
+              <span className="font-extrabold text-3xl tracking-tight text-[#19256c]">
+                Sched<span className="text-[#dea400]">Connect</span>
               </span>
-              <p style={{ color: "#64748b" }} className="text-sm mt-1.5">
+
+              <p className="text-sm text-[#64748b] mt-1.5">
                 Connectez-vous pour accéder à votre espace
               </p>
             </div>
 
             <form onSubmit={handleSubmit} className="space-y-4">
+              {/* Sélecteur de rôle */}
+              <div>
+                <label className="block mb-2 text-xs font-bold uppercase tracking-wider text-[#19256c]">
+                  Type d'accès
+                </label>
+
+                <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#f5f7fc] border border-[#e2e8f0] rounded-xl">
+                  <button
+                    type="button"
+                    onClick={() => setRole("admin")}
+                    disabled={loading}
+                    aria-pressed={role === "admin"}
+                    className={`py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                      role === "admin"
+                        ? "bg-[#19256c] text-white shadow-sm"
+                        : "text-[#64748b] hover:text-[#19256c] hover:bg-white/70"
+                    }`}
+                  >
+                    Administration
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setRole("teacher")}
+                    disabled={loading}
+                    aria-pressed={role === "teacher"}
+                    className={`py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
+                      role === "teacher"
+                        ? "bg-[#19256c] text-white shadow-sm"
+                        : "text-[#64748b] hover:text-[#19256c] hover:bg-white/70"
+                    }`}
+                  >
+                    Enseignant
+                  </button>
+                </div>
+
+                <p className="text-xs text-[#64748b] mt-2">
+                  {role === "admin"
+                    ? "Accès réservé aux administrateurs et responsables de l'établissement."
+                    : "Accès réservé aux enseignants enregistrés dans SchedConnect."}
+                </p>
+              </div>
+
+              {/* Champ Email */}
               <div>
                 <label
-                  style={{ color: "#19256c" }}
-                  className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
+                  htmlFor="login-email"
+                  className="block mb-1.5 text-xs font-bold uppercase tracking-wider text-[#19256c]"
                 >
                   Email
                 </label>
+
                 <div className="relative">
-                  <div
-                    style={{ color: "#64748b" }}
-                    className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none"
-                  >
+                  <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-[#64748b]">
                     <Mail className="w-4 h-4" />
                   </div>
+
                   <input
+                    id="login-email"
                     type="email"
                     name="email"
                     value={user.email}
                     onChange={handleChange}
                     required
-                    style={{
-                      backgroundColor: "#f5f7fc",
-                      borderColor: "#e2e8f0",
-                      color: "#19256c",
-                    }}
-                    className="border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all"
+                    disabled={loading}
+                    autoComplete="username"
                     placeholder="exemple@gmail.com"
+                    className="bg-[#f5f7fc] border border-[#e2e8f0] text-[#19256c] placeholder:text-[#94a3b8] text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all disabled:opacity-60"
                   />
                 </div>
               </div>
 
+              {/* Champ Mot de passe */}
               <div>
                 <label
-                  style={{ color: "#19256c" }}
-                  className="block mb-1.5 text-xs font-bold uppercase tracking-wider"
+                  htmlFor="login-password"
+                  className="block mb-1.5 text-xs font-bold uppercase tracking-wider text-[#19256c]"
                 >
                   Mot de passe
                 </label>
+
                 <div className="relative">
-                  <div
-                    style={{ color: "#64748b" }}
-                    className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none"
-                  >
+                  <div className="absolute inset-y-0 start-0 flex items-center ps-3.5 pointer-events-none text-[#64748b]">
                     <Lock className="w-4 h-4" />
                   </div>
+
                   <input
-                    type="password"
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
                     name="mdp"
                     value={user.mdp}
                     onChange={handleChange}
                     required
+                    disabled={loading}
+                    autoComplete="current-password"
                     placeholder="••••••••"
-                    style={{
-                      backgroundColor: "#f5f7fc",
-                      borderColor: "#e2e8f0",
-                      color: "#19256c",
-                    }}
-                    className="border text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 p-3 transition-all"
+                    className="bg-[#f5f7fc] border border-[#e2e8f0] text-[#19256c] placeholder:text-[#94a3b8] text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-[#19256c]/15 focus:border-[#19256c] focus:bg-white block w-full ps-10 pe-10 p-3 transition-all disabled:opacity-60"
                   />
+
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    disabled={loading}
+                    aria-label={
+                      showPassword
+                        ? "Masquer le mot de passe"
+                        : "Afficher le mot de passe"
+                    }
+                    className="absolute inset-y-0 end-0 flex items-center pe-3.5 text-[#64748b] hover:text-[#19256c] transition-colors cursor-pointer disabled:opacity-60"
+                  >
+                    {showPassword ? (
+                      <EyeOff className="w-4 h-4" />
+                    ) : (
+                      <Eye className="w-4 h-4" />
+                    )}
+                  </button>
                 </div>
               </div>
 
+              {/* Liens d'aide */}
               <div className="flex flex-wrap items-center justify-between gap-2 text-xs pt-1">
                 <Link
                   to="/forgotPassword"
-                  style={{ color: "#19256c" }}
-                  className="font-semibold hover:underline"
+                  className="font-semibold text-[#19256c] hover:underline"
                 >
                   Mot de passe oublié ?
                 </Link>
 
-                <span style={{ color: "#64748b" }}>
+                <span className="text-[#64748b]">
                   Premier accès ?{" "}
                   <Link
-                    to="/forgotPassword?type=first-login"
-                    style={{ color: "#dea400" }}
-                    className="font-bold hover:underline"
+                    to="/forgotPassword?type=first-login&role=teacher"
+                    className="font-bold text-[#dea400] hover:underline"
                   >
                     Activer mon compte
                   </Link>
                 </span>
               </div>
 
+              {/* Bouton de connexion */}
               <button
                 disabled={loading}
                 type="submit"
@@ -222,36 +273,32 @@ const Login = ({ setIsAuthentificated }) => {
           </div>
         </div>
 
-        {/* Panneau illustratif droit */}
-        <div
-          style={{ backgroundColor: "#19256c" }}
-          className="hidden md:flex w-1/2 relative justify-center items-center p-12 overflow-hidden"
-        >
-          <div
-            style={{ backgroundColor: "#dea400" }}
-            className="w-72 h-72 rounded-full opacity-10 blur-3xl absolute -top-16 -right-16 pointer-events-none"
-          />
+        {/* Panneau droit : Visuel & Présentation */}
+        <div className="hidden md:flex w-1/2 relative justify-center items-center p-12 overflow-hidden bg-[#19256c]">
+          <div className="w-72 h-72 rounded-full bg-[#dea400]/10 blur-3xl absolute -top-16 -right-16 pointer-events-none" />
+          <div className="w-64 h-64 rounded-full bg-indigo-400/10 blur-3xl absolute -bottom-16 -left-16 pointer-events-none" />
+
           <div className="relative z-10 flex flex-col items-center text-center">
             <img
               src={Office}
-              alt="Workspace"
-              className="w-60 h-60 object-contain drop-shadow-xl mb-6"
+              alt="Espace de travail"
+              className="w-64 h-64 object-contain drop-shadow-xl mb-6 transition-transform duration-300 hover:scale-[1.02]"
             />
-            <span
-              style={{
-                backgroundColor: "rgba(222, 164, 0, 0.16)",
-                color: "#dea400",
-              }}
-              className="text-[11px] font-bold uppercase tracking-widest px-3 py-1 rounded-full mb-3"
-            >
-              Espace établissement
+
+            <span className="bg-[#dea400]/15 text-[#dea400] border border-[#dea400]/30 text-[11px] font-bold uppercase tracking-widest px-3.5 py-1 rounded-full mb-3">
+              {role === "admin" ? "Espace établissement" : "Espace enseignant"}
             </span>
-            <h3 style={{ color: "#ffffff" }} className="font-bold text-lg">
-              Gérez vos plannings avec aisance
+
+            <h3 className="text-white font-bold text-xl tracking-tight">
+              {role === "admin"
+                ? "Gérez vos plannings avec aisance"
+                : "Organisez votre activité pédagogique"}
             </h3>
-            <p className="text-indigo-100/80 text-xs mt-2 max-w-xs leading-relaxed">
-              Optimisez l&apos;organisation de vos cours, salles et enseignants
-              en toute simplicité.
+
+            <p className="text-indigo-100/80 text-xs mt-2.5 max-w-xs leading-relaxed">
+              {role === "admin"
+                ? "Optimisez l'organisation de vos cours, salles et enseignants en toute simplicité."
+                : "Consultez vos cours, gérez vos disponibilités et communiquez avec l'administration depuis votre espace personnel."}
             </p>
           </div>
         </div>

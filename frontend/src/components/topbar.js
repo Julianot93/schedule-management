@@ -3,6 +3,7 @@ import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
 import { FiChevronDown, FiLogOut, FiMenu } from "react-icons/fi";
 import NotificationBell from "./notifications/NotificationBell";
+import { useAuth } from "../context/AuthContext";
 
 const LogoutLoadingModal = ({ isOpen }) => {
   if (!isOpen) return null;
@@ -31,6 +32,7 @@ const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
   const [role, setRole] = useState("");
   const [isLoginOut, setIsLoginOut] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
+  const { logout } = useAuth(); // Use the logout function from AuthContext
 
   useEffect(() => {
     api
@@ -62,20 +64,29 @@ const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
     setIsLoginOut(true);
     setTimeout(async () => {
       try {
-        await api.post("/user/logout", role, {
-          headers: { "Content-Type": "application/json" },
-        });
-        setIsAuthenticated(false);
+        // Appeler la fonction centralisée du AuthContext
+        await logout();
       } catch (err) {
-        console.error(
-          "Erreur lors de la déconnexion :",
-          err.response?.data || err.message,
-        );
+        console.error("Erreur lors de la déconnexion :", err);
       } finally {
         setIsLoginOut(false);
       }
     }, 2000);
   };
+
+  // const handleLogout = async () => {
+  //   setShowDropdown(false);
+  //   setIsLoginOut(true);
+
+  //   try {
+  //     // Appeler la fonction centralisée du AuthContext
+  //     await logout();
+  //   } catch (err) {
+  //     console.error("Erreur lors de la déconnexion :", err);
+  //   } finally {
+  //     setIsLoginOut(false);
+  //   }
+  // };
 
   const userData = user ? user[0] : null;
 

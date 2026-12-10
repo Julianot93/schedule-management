@@ -102,7 +102,9 @@ builder.Services.Configure<Resend.ResendClientOptions>(options =>
 });
 
 builder.Services.AddHttpClient<Resend.IResend, Resend.ResendClient>();
-builder.Services.AddScoped<IEmailService, ResendEmailService>();
+
+// Use EmailService (has dev mode when SMTP not configured) instead of ResendEmailService
+builder.Services.AddScoped<IEmailService, EmailService>();
 
 // builder.Services.AddOpenApi();
 builder.Services.AddAutoMapper(typeof(Program));

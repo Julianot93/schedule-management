@@ -571,10 +571,13 @@ const Teacher = () => {
             <thead>
               <tr className="bg-slate-50/90 border-b border-slate-200/70 text-slate-500 text-[11px] font-bold uppercase tracking-wider">
                 <th className="px-5 py-3.5 w-14">#</th>
+                <th className="px-5 py-3.5">Matricule</th>
                 <th className="px-5 py-3.5">Enseignant</th>
                 <th className="px-5 py-3.5">Genre</th>
                 <th className="px-5 py-3.5">Grade</th>
                 <th className="px-5 py-3.5">Contact</th>
+                <th className="px-5 py-3.5">Statut activation</th>
+                <th className="px-5 py-3.5">Date activation</th>
                 <th className="px-5 py-3.5">Adresse</th>
                 {canEdit && <th className="px-5 py-3.5 text-end">Actions</th>}
               </tr>
@@ -582,7 +585,7 @@ const Teacher = () => {
             <tbody className="divide-y divide-slate-100 text-sm text-slate-700">
               {loading ? (
                 <tr>
-                  <td colSpan={canEdit ? 7 : 6} className="py-20 text-center">
+                  <td colSpan={canEdit ? 10 : 9} className="py-20 text-center">
                     <Loader />
                   </td>
                 </tr>
@@ -590,6 +593,18 @@ const Teacher = () => {
                 filter.map((ens, index) => {
                   const initials =
                     `${ens.nom?.[0] || ""}${ens.prenom?.[0] || ""}`.toUpperCase();
+                  const getActivationBadgeStyle = (status) => {
+                    switch (status) {
+                      case "ACTIVATED":
+                        return "bg-emerald-50 text-emerald-700 border border-emerald-200";
+                      case "PENDING":
+                        return "bg-amber-50 text-amber-700 border border-amber-200";
+                      case "SUSPENDED":
+                        return "bg-rose-50 text-rose-700 border border-rose-200";
+                      default:
+                        return "bg-slate-50 text-slate-700 border border-slate-200";
+                    }
+                  };
                   return (
                     <tr
                       key={ens.id || index}
@@ -597,6 +612,9 @@ const Teacher = () => {
                     >
                       <td className="px-5 py-4 font-mono text-xs font-medium text-slate-400">
                         {String(index + 1).padStart(2, "0")}
+                      </td>
+                      <td className="px-5 py-4 font-mono text-xs font-medium text-slate-600">
+                        {ens.matricule || "N/A"}
                       </td>
                       <td className="px-5 py-4">
                         <div className="flex items-center gap-3">
@@ -667,6 +685,24 @@ const Teacher = () => {
                           )}
                         </div>
                       </td>
+                      <td className="px-5 py-4">
+                        <span className={`inline-flex items-center px-2.5 py-1 text-xs font-medium rounded-full border ${getActivationBadgeStyle(ens.activationStatus)}`}>
+                          {ens.activationStatus || "PENDING"}
+                        </span>
+                      </td>
+                      <td className="px-5 py-4 text-slate-600">
+                        {ens.activationDate ? (
+                          <span className="text-xs">
+                            {new Date(ens.activationDate).toLocaleDateString("fr-FR", {
+                              day: "2-digit",
+                              month: "2-digit",
+                              year: "numeric",
+                            })}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400 italic">Non activé</span>
+                        )}
+                      </td>
                       <td className="px-5 py-4 text-slate-600">
                         <span className="inline-flex items-center gap-1.5 text-xs">
                           <FiMapPin className="w-3.5 h-3.5 text-slate-400 shrink-0" />
@@ -701,7 +737,7 @@ const Teacher = () => {
               ) : (
                 <tr>
                   <td
-                    colSpan={canEdit ? 7 : 6}
+                    colSpan={canEdit ? 10 : 9}
                     className="text-center py-16 px-4"
                   >
                     <div className="flex flex-col items-center justify-center gap-2 text-slate-400">

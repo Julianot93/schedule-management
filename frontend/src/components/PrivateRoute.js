@@ -1,20 +1,34 @@
-import { Navigate } from "react-router-dom";
-import { useEffect, useState } from "react";
-import api from "../hooks/api";
+function PrivateRoute({ children, allowedRoles = [] }) {
+  const { isAuthenticated, isLoading, role } = useAuth();
 
-const PrivateRoute = ({ children }) => {
-  const [isAuth, setIsAuth] = useState(null);
+  if (isLoading) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        Chargement de votre session...
+      </div>
+    );
+  }
 
-  useEffect(() => {
-    api
-      .get("/user/profile")
-      .then(() => setIsAuth(true))
-      .catch(() => setIsAuth(false));
-  }, []);
+  if (!isAuthenticated) {
+    return <Navigate to="/login" replace />;
+  }
 
-  if (isAuth === null) return <p>Chargement...</p>;
+  // Éviter les redirections infinies si le rôle est inconnu.
+  if (!role) {
+    return (
+      <div className="flex h-screen items-center justify-center">
+        <p>Rôle utilisateur non reconnu. Contactez l'administration.</p>
+      </div>
+    );
+  }
 
-  return isAuth ? children : <Navigate to="/login" />;
-};
+  if (allowedRoles.length > 0 && !allowedRoles.includes(role)) {
+    return role === "teacher" ? (
+      <Navigate to="/teacher/dashboard" replace />
+    ) : (
+      <Navigate to="/dashboard" replace />
+    );
+  }
 
-export default PrivateRoute;
+  return children;
+}

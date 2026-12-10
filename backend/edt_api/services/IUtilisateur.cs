@@ -35,4 +35,10 @@ public interface IUtilisateur
     Task<bool> permanentDeleteTeacherAsync(string id);
     Task<IEnumerable<ResponsableDto>> getDeletedResponsablesAsync();
     Task<IEnumerable<EnseignantDto>> getDeletedTeachersAsync();
+    
+    // Teacher self-activation methods
+    Task<TeacherIdentityCheckResultDto> CheckTeacherIdentityAsync(string matricule, string email);
+    Task<SendOtpResultDto> SendTeacherOtpAsync(string matricule, string email);
+    Task<VerifyOtpResultDto> VerifyTeacherOtpAsync(string matricule, string code);
+    Task<ActivateTeacherResultDto> ActivateTeacherAsync(string matricule, string code, string password);
 }

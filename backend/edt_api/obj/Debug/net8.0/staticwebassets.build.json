@@ -1,11 +1,1 @@
-{
-  "Version": 1,
-  "Hash": "9h40Yu2BRpzkgVD5k0AX/J27fBsDVohh4q2ajhGtWHw=",
-  "Source": "edt_api",
-  "BasePath": "_content/edt_api",
-  "Mode": "Default",
-  "ManifestType": "Build",
-  "ReferencedProjectsConfiguration": [],
-  "DiscoveryPatterns": [],
-  "Assets": []
-}
+{"Version":1,"Hash":"v8+otMs/U/BgbN3J3LxWXcV9DJuMO9JdruRASeMbx3Y=","Source":"edt_api","BasePath":"/","Mode":"Root","ManifestType":"Build","ReferencedProjectsConfiguration":[],"DiscoveryPatterns":[],"Assets":[],"Endpoints":[]}
