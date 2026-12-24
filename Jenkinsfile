@@ -116,6 +116,8 @@ pipeline {
                         WORKDIR="${WORKSPACE}/_gitops_tmp"
                         rm -rf "$WORKDIR"
 
+                        trap 'rm -rf "$WORKDIR"' EXIT
+
                         git clone --depth 1 --branch "${GITOPS_BRANCH}" \
                             "https://x-access-token:${GIT_TOKEN}@github.com/julianot93/schedconnect-gitops.git" \
                             "$WORKDIR"
