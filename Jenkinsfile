@@ -126,11 +126,9 @@ pipeline {
                                 print(f"WARN: {rel_path} introuvable", file=sys.stderr)
                                 return
                             txt = p.read_text()
-                            new_txt, n = re.subn(
-                                rf"(image:\s*{re.escape(user)}/{re.escape(image_name)}:)[^\s]+",
-                                rf"\\g<1>{ver}",
-                                txt,
-                            )
+                            pattern = r"(image:\s*" + re.escape(user) + r"/" + re.escape(image_name) + r":)[^\s]+"
+                            replacement = r"\1" + ver
+                            new_txt, n = re.subn(pattern, replacement, txt)
                             if n == 0:
                                 raise SystemExit(f"Champ image {user}/{image_name} introuvable dans {rel_path}")
                             p.write_text(new_txt)
