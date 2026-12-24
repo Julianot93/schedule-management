@@ -12,7 +12,8 @@ import {
   MdSchedule,
 } from "react-icons/md";
 import api from "../hooks/api";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
+import { useConfirm } from "./common/ConfirmDialog";
 
 const modules = [
   { key: "users", label: "Utilisateurs", icon: <MdPerson /> },
@@ -33,6 +34,7 @@ const Corbeille = () => {
   const [searchField, setSearchField] = useState("");
   const [dateFilter, setDateFilter] = useState("");
   const [deleting, setDeleting] = useState({});
+  const confirm = useConfirm();
 
   const fetchDeleted = async () => {
     setLoading(true);
@@ -109,25 +111,24 @@ const Corbeille = () => {
           break;
       }
       await api.put(url);
-      Swal.fire("Restauré", "L'élément a été restauré avec succès.", "success");
+      toast.success("Restauré", { description: "L'élément a été restauré avec succès." });
       fetchDeleted();
     } catch (err) {
-      Swal.fire("Erreur", "Impossible de restaurer l'élément.", "error");
+      toast.error("Erreur", { description: "Impossible de restaurer l'élément." });
     } finally {
       setDeleting({ ...deleting, [id]: false });
     }
   };
 
   const permanentDelete = async (id) => {
-    const confirmed = await Swal.fire({
+    const confirmed = await confirm({
       title: "Suppression définitive",
-      text: "Cette action est irréversible. Continuer ?",
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonText: "Oui, supprimer",
-      cancelButtonText: "Annuler",
+      message: "Cette action est irréversible. Continuer ?",
+      confirmText: "Oui, supprimer",
+      cancelText: "Annuler",
+      variant: "danger",
     });
-    if (!confirmed.isConfirmed) return;
+    if (!confirmed) return;
 
     setDeleting({ ...deleting, [id]: true });
     try {
@@ -159,10 +160,10 @@ const Corbeille = () => {
           break;
       }
       await api.delete(url);
-      Swal.fire("Supprimé", "L'élément a été supprimé définitivement.", "success");
+      toast.success("Supprimé", { description: "L'élément a été supprimé définitivement." });
       fetchDeleted();
     } catch (err) {
-      Swal.fire("Erreur", "Impossible de supprimer définitivement.", "error");
+      toast.error("Erreur", { description: "Impossible de supprimer définitivement." });
     } finally {
       setDeleting({ ...deleting, [id]: false });
     }

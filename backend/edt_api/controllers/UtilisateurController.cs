@@ -24,26 +24,32 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpGet]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<ResponsableDto>>> GetAll()
         => Ok(await _service.getAllAsync());
 
     [HttpGet("all")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<UserDto>>> GetAllUser()
         => Ok(await _service.getAllUserAsync());
 
     [HttpGet("teacher/info/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<ResponsableDto>>> GetInfo(string id)
         => Ok(await _service.getInfoTeacherAsync(id));
 
     [HttpGet("teacher")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<EnseignantDto>>> GetAllTeacher()
         => Ok(await _service.getAllTeacherAsync());
     
     [HttpGet("teacher/actif")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<EnseignantActiviteDto>>> GetSpecificTeacher()
         => Ok(await _service.getSpecificTeacher());
 
     [HttpGet("info")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<UserDto>>> GetById([FromQuery] string id, [FromQuery] string role)
     {
         var res = await _service.getByIdAsync(id,  role);
@@ -187,13 +193,46 @@ public class UtilisateurController : ControllerBase
         return Ok(new { success = true, message = "Compte activé avec succès." });
     }
     
+    // Rôle réel (valeur en base) autorisés pour l'espace Administration
+    private static readonly string[] AdminSpaceRoles = { "Admin", "Responsable", "Responsable_planning" };
+    // Rôle réel autorisé pour l'espace Enseignant
+    private static readonly string[] TeacherSpaceRoles = { "Enseignant" };
+
+    private const string AdminSpaceMessage = "Votre compte ne possède pas les autorisations nécessaires pour accéder à l'espace Administration.";
+    private const string TeacherSpaceMessage = "Votre compte ne possède pas les autorisations nécessaires pour accéder à l'espace Enseignant.";
+    private const string InvalidCredentialsMessage = "Identifiants incorrects. Veuillez vérifier votre email et votre mot de passe.";
+
+    private static bool HasRole(string? role, string[] allowedRoles)
+        => role != null && allowedRoles.Any(r => string.Equals(r, role.Trim(), StringComparison.OrdinalIgnoreCase));
+
+    public static bool IsAdminSpaceRole(string? role) => HasRole(role, AdminSpaceRoles);
+    public static bool IsTeacherSpaceRole(string? role) => HasRole(role, TeacherSpaceRoles);
+
     [HttpPost("login")]
     public async Task<IActionResult> Login([FromBody] LoginDto dto)
     {
         var user = await _service.getUserConnected(dto);
         if (user == null)
-            return Unauthorized("Email ou mot de passe invalide");
-        
+            return Unauthorized(new { success = false, message = InvalidCredentialsMessage });
+
+        // Le rôle réel provient de la base (user.role, construit par le service
+        // après vérification du mot de passe). L'espace demandé (dto.space)
+        // ne sert qu'à sélectionner l'espace auquel l'utilisateur tente
+        // d'accéder : jamais de confiance dans un rôle envoyé par le frontend.
+        // Le cookie / le token ne sont émis qu'après cette validation.
+        var space = dto.space?.Trim().ToLowerInvariant();
+        if (!string.IsNullOrEmpty(space))
+        {
+            if (space == "admin" && !IsAdminSpaceRole(user.role))
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = AdminSpaceMessage });
+
+            if (space == "teacher" && !IsTeacherSpaceRole(user.role))
+                return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = TeacherSpaceMessage });
+
+            if (space != "admin" && space != "teacher")
+                return BadRequest(new { success = false, message = "Espace de connexion invalide." });
+        }
+
         if (dto.client == "web")
         {
             Response.Cookies.Append("jwt", user.token, new CookieOptions
@@ -230,6 +269,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpPost("add/teacher")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<EnseignantDto>> Create([FromBody]CreateEnseignantDto dto)
     {
         var created = await _service.addAsync(dto);
@@ -237,6 +277,7 @@ public class UtilisateurController : ControllerBase
     }
     
     [HttpPost("teacher/import")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> ImportTeacher([FromBody] List<CreateEnseignantDto> dto)
     {
         var created = await _service.importEnseignant(dto);
@@ -244,6 +285,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpPost("create")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> CreateUser([FromBody] CreateUserDto dto)
     {
         var created = await _service.createUserAsync(dto);
@@ -251,6 +293,7 @@ public class UtilisateurController : ControllerBase
     }
     
     [HttpPut("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Update(string id, UpdateResponsableDto dto)
     {
         var ok = await _service.updateAsync(id, dto);
@@ -258,6 +301,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpPut("{id}/status")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> SetStatus(string id, [FromBody] SetStatusDto dto)
     {
         var ok = await _service.setStatusAsync(id, dto.Active);
@@ -265,6 +309,7 @@ public class UtilisateurController : ControllerBase
     }
     
     [HttpPut("teacher/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> UpdateTeacher( string id,[FromBody] UpdateEnseignantDto dto)
     {
         var ok = await _service.updateTeacherAsync(id, dto);
@@ -272,6 +317,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Delete(string id)
     {
         var ok = await _service.deleteAsync(id);
@@ -279,6 +325,7 @@ public class UtilisateurController : ControllerBase
     }
     
     [HttpDelete("teacher/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> DeleteTeacher(string id)
     {
         var ok = await _service.deleteTeacherAsync(id);
@@ -286,14 +333,17 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpGet("deleted/responsables")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> GetDeletedResponsables()
         => Ok(await _service.getDeletedResponsablesAsync());
 
     [HttpGet("deleted/teachers")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> GetDeletedTeachers()
         => Ok(await _service.getDeletedTeachersAsync());
 
     [HttpPut("restore/responsable/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> RestoreResponsable(string id)
     {
         var ok = await _service.restoreAsync(id);
@@ -301,6 +351,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpPut("restore/teacher/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> RestoreTeacher(string id)
     {
         var ok = await _service.restoreTeacherAsync(id);
@@ -308,6 +359,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpDelete("permanent/responsable/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> PermanentDeleteResponsable(string id)
     {
         var ok = await _service.permanentDeleteAsync(id);
@@ -315,6 +367,7 @@ public class UtilisateurController : ControllerBase
     }
 
     [HttpDelete("permanent/teacher/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> PermanentDeleteTeacher(string id)
     {
         var ok = await _service.permanentDeleteTeacherAsync(id);

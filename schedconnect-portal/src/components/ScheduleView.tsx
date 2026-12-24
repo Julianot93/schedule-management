@@ -30,6 +30,7 @@ const DAYS_ORDER: DayKey[] = [
   'Jeudi',
   'Vendredi',
   'Samedi',
+  'Dimanche',
 ];
 
 const SHORT_DAYS: Record<DayKey, string> = {
@@ -39,6 +40,7 @@ const SHORT_DAYS: Record<DayKey, string> = {
   Jeudi: 'Jeu',
   Vendredi: 'Ven',
   Samedi: 'Sam',
+  Dimanche: 'Dim',
 };
 
 const COURSE_TYPES: Array<{ value: 'ALL' | CourseType; label: string }> = [

@@ -9,7 +9,9 @@ const MIN_LOADING_MS = 600;
 
 const Login = () => {
   const { login } = useAuth();
-  const [role, setRole] = useState("admin");
+  // Espace demandé par l'utilisateur (onglet choisi), et non son rôle réel :
+  // le rôle réel est déterminé par le backend et récupéré via AuthContext.
+  const [selectedSpace, setSelectedSpace] = useState("admin");
   const [showPassword, setShowPassword] = useState(false);
 
   const [user, setUser] = useState({
@@ -51,10 +53,10 @@ const Login = () => {
     const startTime = Date.now();
 
     try {
-      const result = await login(user, role);
+      const result = await login(user, selectedSpace);
       await waitMinDuration(startTime);
 
-      console.log("Login result:", role); // Log the result for debugging
+      console.log("Login result:", selectedSpace); // Log the result for debugging
 
       if (result.success) {
         // toast.success("Connexion réussie", {
@@ -123,11 +125,11 @@ const Login = () => {
                 <div className="grid grid-cols-2 gap-1.5 p-1 bg-[#f5f7fc] border border-[#e2e8f0] rounded-xl">
                   <button
                     type="button"
-                    onClick={() => setRole("admin")}
+                    onClick={() => setSelectedSpace("admin")}
                     disabled={loading}
-                    aria-pressed={role === "admin"}
+                    aria-pressed={selectedSpace === "admin"}
                     className={`py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-                      role === "admin"
+                      selectedSpace === "admin"
                         ? "bg-[#19256c] text-white shadow-sm"
                         : "text-[#64748b] hover:text-[#19256c] hover:bg-white/70"
                     }`}
@@ -137,11 +139,11 @@ const Login = () => {
 
                   <button
                     type="button"
-                    onClick={() => setRole("teacher")}
+                    onClick={() => setSelectedSpace("teacher")}
                     disabled={loading}
-                    aria-pressed={role === "teacher"}
+                    aria-pressed={selectedSpace === "teacher"}
                     className={`py-2.5 rounded-lg text-sm font-semibold transition-all cursor-pointer ${
-                      role === "teacher"
+                      selectedSpace === "teacher"
                         ? "bg-[#19256c] text-white shadow-sm"
                         : "text-[#64748b] hover:text-[#19256c] hover:bg-white/70"
                     }`}
@@ -151,7 +153,7 @@ const Login = () => {
                 </div>
 
                 <p className="text-xs text-[#64748b] mt-2">
-                  {role === "admin"
+                  {selectedSpace === "admin"
                     ? "Accès réservé aux administrateurs et responsables de l'établissement."
                     : "Accès réservé aux enseignants enregistrés dans SchedConnect."}
                 </p>
@@ -286,17 +288,17 @@ const Login = () => {
             />
 
             <span className="bg-[#dea400]/15 text-[#dea400] border border-[#dea400]/30 text-[11px] font-bold uppercase tracking-widest px-3.5 py-1 rounded-full mb-3">
-              {role === "admin" ? "Espace établissement" : "Espace enseignant"}
+              {selectedSpace === "admin" ? "Espace établissement" : "Espace enseignant"}
             </span>
 
             <h3 className="text-white font-bold text-xl tracking-tight">
-              {role === "admin"
+              {selectedSpace === "admin"
                 ? "Gérez vos plannings avec aisance"
                 : "Organisez votre activité pédagogique"}
             </h3>
 
             <p className="text-indigo-100/80 text-xs mt-2.5 max-w-xs leading-relaxed">
-              {role === "admin"
+              {selectedSpace === "admin"
                 ? "Optimisez l'organisation de vos cours, salles et enseignants en toute simplicité."
                 : "Consultez vos cours, gérez vos disponibilités et communiquez avec l'administration depuis votre espace personnel."}
             </p>

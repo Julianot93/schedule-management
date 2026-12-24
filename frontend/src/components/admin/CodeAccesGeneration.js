@@ -1,200 +1,363 @@
-import { useEffect, useState } from 'react';
-import { FiKey, FiCopy as Copy, FiArrowRight as ArrowRight, FiCheck as ShieldCheck } from 'react-icons/fi';
-import api from '../../hooks/api';
+import React, { useEffect, useMemo, useState } from "react";
+import { AlertCircle, KeyRound, X } from "lucide-react";
 
-export default function CodeAccesGeneration() {
-  const [mentions, setMentions] = useState([]);
-  const [niveaux, setNiveaux] = useState([]);
-  const [loadingRefs, setLoadingRefs] = useState(true);
-  const [refsError, setRefsError] = useState(null);
+import {
+  ALL_MENTIONS,
+  ALL_NIVEAUX,
+  MENTION_SHORT_CODES,
+  NIVEAU_SHORT_CODES,
+} from "../types";
 
-  const [form, setForm] = useState({ mentionId: '', niveauId: '', dateExpiration: '' });
-  const [generating, setGenerating] = useState(false);
-  const [genError, setGenError] = useState(null);
-  const [generatedCode, setGeneratedCode] = useState(null);
+export function GenerateCodeModal({
+  open,
+  generating,
+  error,
+  existingCodes,
+  onClose,
+  onGenerate,
+}) {
+  const [mention, setMention] = useState("Droit");
+  const [niveau, setNiveau] = useState("Licence 1");
+  const [ttlDays, setTtlDays] = useState(90);
+  const [usageMode, setUsageMode] = useState("multi");
+  const [notes, setNotes] = useState("");
+  const [localError, setLocalError] = useState(null);
 
-  useEffect(() => {
-    Promise.all([
-      api.get('/mention').then((r) => setMentions(r.data ?? [])).catch(() => setMentions([])),
-      api.get('/niveau').then((r) => setNiveaux(r.data ?? [])).catch(() => setNiveaux([])),
-    ]).finally(() => setLoadingRefs(false));
-  }, []);
+  // Identifier les couples Mention / Niveau qui possèdent déjà un code actif
+  const activePairMap = useMemo(() => {
+    const map = new Map();
 
-  const handleChange = (e) => {
-    setForm({ ...form, [e.target.name]: e.target.value });
-    setGenError(null);
-    setGeneratedCode(null);
-  };
-
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    setGenError(null);
-    setGeneratedCode(null);
-    setGenerating(true);
-
-    try {
-      const rep = await api.post('/admin/access-codes', {
-        mentionId: parseInt(form.mentionId, 10),
-        niveauId: parseInt(form.niveauId, 10),
-        dateExpiration: form.dateExpiration || null,
-      });
-
-      const data = rep.data;
-      setGeneratedCode(data.codeAffichage || data.code || null);
-    } catch (err) {
-      setGenError(
-        err.response?.data?.message ||
-        err.response?.data?.erreur ||
-        'Échec de la génération du code d’accès.',
-      );
-    } finally {
-      setGenerating(false);
-    }
-  };
-
-  const handleCopy = () => {
-    if (!generatedCode) return;
-    navigator.clipboard.writeText(generatedCode).then(() => {
-      const btn = document.getElementById('copy-btn');
-      if (btn) {
-        btn.innerHTML = <span>Copié !</span>;
-        setTimeout(() => {
-          btn.innerHTML = (
-            <>
-              <Copy className="w-4 h-4 mr-1" />
-              Copier le code
-            </>
-          );
-        }, 1500);
+    for (const code of existingCodes) {
+      if (
+        code.status === "active" &&
+        code.mentions.length === 1 &&
+        code.niveaux.length === 1
+      ) {
+        map.set(`${code.mentions[0]}::${code.niveaux[0]}`, code);
       }
+    }
+
+    return map;
+  }, [existingCodes]);
+
+  // Sélectionner automatiquement le premier couple disponible
+  useEffect(() => {
+    if (!open) return;
+
+    setLocalError(null);
+
+    for (const m of ALL_MENTIONS) {
+      for (const n of ALL_NIVEAUX) {
+        if (!activePairMap.has(`${m}::${n}`)) {
+          setMention(m);
+          setNiveau(n);
+          return;
+        }
+      }
+    }
+  }, [open, activePairMap]);
+
+  if (!open) return null;
+
+  const existingActive = activePairMap.get(`${mention}::${niveau}`) ?? null;
+
+  const previewFormat = `${MENTION_SHORT_CODES[mention]}-${NIVEAU_SHORT_CODES[niveau]}-••••-••••`;
+
+  // Génération du code
+  async function handleSubmit(e) {
+    e.preventDefault();
+    setLocalError(null);
+
+    if (existingActive) {
+      setLocalError(
+        `Un code actif existe déjà pour ${mention} — ${niveau}. Utilisez « Régénérer » sur la ligne existante.`,
+      );
+      return;
+    }
+
+    await onGenerate({
+      mention,
+      niveau,
+      ttlDays,
+      usageMode,
+      notes: notes.trim(),
     });
-  };
-
-  if (loadingRefs) {
-    return <div className="p-6 text-center text-slate-500">Chargement des mentions et niveaux…</div>;
   }
 
-  if (refsError) {
-    return <div className="p-6 text-center text-red-600">{refsError}</div>;
-  }
+  const displayedError = localError || error;
 
   return (
-    <div className="p-6 space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-[#19256c]">Génération de codes d’accès</h1>
-        <p className="text-slate-600 mt-1">
-          Créez un code d’accès pour une promotion (mention + niveau). Le code est affiché une seule fois : communiquez-le à l’étudiant.
-        </p>
-      </div>
+    <div
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/45 p-4"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="gen-code-title"
+    >
+      <div className="w-full max-w-2xl bg-white border border-slate-200 rounded-xl overflow-hidden max-h-[92vh] flex flex-col">
+        {/* En-tête */}
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-200">
+          <div>
+            <h2
+              id="gen-code-title"
+              className="text-lg font-semibold text-slate-900"
+            >
+              Générer un code d’accès unique
+            </h2>
 
-      {genError && (
-        <div className="p-3 rounded-lg bg-red-50 border border-red-200 text-red-800 text-sm">{genError}</div>
-      )}
-
-      {generatedCode && (
-        <div className="bg-[#f0fdf4] border border-[#86efac] rounded-xl p-6">
-          <div className="flex items-center gap-3 mb-3">
-            <ShieldCheck className="w-5 h-5 text-green-600" />
-            <h2 className="text-lg font-bold text-[#19256c]">Code d’accès généré</h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              Sélectionnez une seule mention et un seul niveau : un code est
+              strictement dédié à un couple Mention &amp; Niveau.
+            </p>
           </div>
-          <div className="flex gap-3">
+
+          <button
+            type="button"
+            onClick={onClose}
+            className="p-2 text-slate-500 hover:text-slate-900 rounded-lg hover:bg-slate-100"
+            aria-label="Fermer"
+          >
+            <X className="w-4 h-4" />
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
+          {/* Message d'erreur */}
+          {displayedError && (
+            <div
+              role="alert"
+              className="p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded-lg"
+            >
+              {displayedError}
+            </div>
+          )}
+
+          {/* Sélection de la mention */}
+          <fieldset className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <legend className="text-sm font-medium text-slate-700">
+                Mention concernée{" "}
+                <span className="text-xs font-normal text-slate-500">
+                  (1 choix unique)
+                </span>
+              </legend>
+
+              <span className="text-xs font-mono text-slate-500">
+                {MENTION_SHORT_CODES[mention]}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {ALL_MENTIONS.map((item) => {
+                const selected = mention === item;
+
+                return (
+                  <label
+                    key={item}
+                    className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
+                      selected
+                        ? "border-blue-600 bg-blue-50/70 text-slate-900 font-medium"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name="code-mention"
+                      value={item}
+                      checked={selected}
+                      onChange={() => {
+                        setMention(item);
+                        setLocalError(null);
+                      }}
+                      className="h-4 w-4 text-blue-700 border-slate-300 focus:ring-blue-600"
+                    />
+
+                    <span className="truncate">{item}</span>
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Sélection du niveau */}
+          <fieldset className="space-y-2">
+            <div className="flex items-baseline justify-between gap-2">
+              <legend className="text-sm font-medium text-slate-700">
+                Niveau concerné{" "}
+                <span className="text-xs font-normal text-slate-500">
+                  (1 choix unique)
+                </span>
+              </legend>
+
+              <span className="text-xs font-mono text-slate-500">
+                {NIVEAU_SHORT_CODES[niveau]}
+              </span>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+              {ALL_NIVEAUX.map((item) => {
+                const selected = niveau === item;
+                const pairHasActive = activePairMap.has(`${mention}::${item}`);
+
+                return (
+                  <label
+                    key={item}
+                    className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
+                      selected
+                        ? "border-blue-600 bg-blue-50/70 text-slate-900 font-medium"
+                        : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50"
+                    }`}
+                  >
+                    <span className="flex items-center gap-2.5 min-w-0">
+                      <input
+                        type="radio"
+                        name="code-niveau"
+                        value={item}
+                        checked={selected}
+                        onChange={() => {
+                          setNiveau(item);
+                          setLocalError(null);
+                        }}
+                        className="h-4 w-4 text-blue-700 border-slate-300 focus:ring-blue-600 shrink-0"
+                      />
+
+                      <span className="truncate">{item}</span>
+                    </span>
+
+                    {pairHasActive && (
+                      <span className="text-[11px] font-normal text-amber-700 shrink-0">
+                        Actif
+                      </span>
+                    )}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+
+          {/* Prévisualisation et vérification d'unicité */}
+          {existingActive ? (
+            <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2.5">
+              <AlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
+
+              <div className="space-y-0.5">
+                <div className="font-semibold">
+                  Un code actif existe déjà pour {mention} — {niveau}
+                </div>
+
+                <p className="text-amber-800 leading-relaxed">
+                  Code actuel :{" "}
+                  <span className="font-mono font-medium">
+                    {existingActive.maskedCode}
+                  </span>
+                  . Pour renouveler le secret de cette promotion, fermez cette
+                  fenêtre et cliquez sur « Régénérer » ou « Révoquer » sur la
+                  ligne correspondante.
+                </p>
+              </div>
+            </div>
+          ) : (
+            <div className="p-3.5 bg-slate-50 border border-slate-200 rounded-lg text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+              <div>
+                <div className="font-medium text-slate-900">
+                  Code unique pour {mention} — {niveau}
+                </div>
+
+                <div className="text-slate-500 mt-0.5">
+                  Valable uniquement pour les étudiants de cette mention et de
+                  ce niveau.
+                </div>
+              </div>
+
+              <div className="font-mono text-sm font-semibold text-slate-900 shrink-0">
+                {previewFormat}
+              </div>
+            </div>
+          )}
+
+          {/* Paramètres du code */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                Durée de validité
+              </label>
+
+              <select
+                value={ttlDays}
+                onChange={(e) => setTtlDays(Number(e.target.value))}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value={30}>30 jours</option>
+                <option value={90}>90 jours (Trimestre)</option>
+                <option value={180}>180 jours (Semestre)</option>
+                <option value={365}>365 jours (Année académique)</option>
+                <option value={0}>Sans date d’expiration</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                Politique d’utilisation
+              </label>
+
+              <select
+                value={usageMode}
+                onChange={(e) => setUsageMode(e.target.value)}
+                className="w-full px-3 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
+              >
+                <option value="multi">
+                  Accès collectif promotion (recommandé)
+                </option>
+
+                <option value="single">
+                  Usage unique (expiré après 1ère connexion)
+                </option>
+              </select>
+            </div>
+          </div>
+
+          {/* Note administrative */}
+          <div>
+            <label className="block text-sm font-medium text-slate-700 mb-1.5">
+              Note administrative (optionnelle)
+            </label>
+
             <input
               type="text"
-              value={generatedCode}
-              readOnly
-              className="flex-1 px-4 py-3 bg-white border border-[#e2e8f0] rounded-lg text-lg font-mono font-bold text-[#19256c] focus:outline-none"
+              maxLength={200}
+              value={notes}
+              onChange={(e) => setNotes(e.target.value)}
+              placeholder="Ex. Communiqué par la responsable de mention en début de semestre"
+              className="w-full px-3.5 py-2 text-sm bg-white border border-slate-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-600"
             />
+          </div>
+
+          {/* Boutons d'action */}
+          <div className="flex items-center justify-end gap-3 pt-4 border-t border-slate-200">
             <button
-              id="copy-btn"
-              onClick={handleCopy}
-              className="px-4 py-3 rounded-lg bg-[#19256c] text-white text-sm font-semibold hover:bg-[#131d56] transition-colors"
+              type="button"
+              onClick={onClose}
+              disabled={generating}
+              className="px-4 py-2 text-sm font-medium text-slate-700 bg-white border border-slate-300 hover:bg-slate-50 rounded-lg whitespace-nowrap shrink-0"
             >
-              <Copy className="w-4 h-4 mr-1" />
-              Copier le code
+              Annuler
+            </button>
+
+            <button
+              type="submit"
+              disabled={generating || Boolean(existingActive)}
+              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-blue-700 hover:bg-blue-800 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg whitespace-nowrap shrink-0"
+            >
+              <KeyRound className="w-4 h-4 shrink-0" />
+
+              <span>
+                {generating ? "Génération…" : "Générer le code sécurisé"}
+              </span>
             </button>
           </div>
-          <p className="mt-3 text-xs text-slate-500">
-            Ce code est haché en base de données. Il ne sera plus affiché après cette page.
-          </p>
-        </div>
-      )}
-
-      <div className="bg-white border border-[#e2e8f0] rounded-xl p-6 shadow-sm">
-        <h2 className="text-lg font-bold text-[#19256c] mb-4">Nouveau code d’accès</h2>
-        <form onSubmit={handleSubmit} className="space-y-4 max-w-lg">
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1">Mention</label>
-              <select
-                name="mentionId"
-                value={form.mentionId}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20"
-              >
-                <option value="">Choisir une mention</option>
-                {mentions.map((m) => (
-                  <option key={m.idMent || m.id} value={m.idMent || m.id}>
-                    {m.nomMent || m.nom}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1">Niveau</label>
-              <select
-                name="niveauId"
-                value={form.niveauId}
-                onChange={handleChange}
-                className="w-full px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20"
-              >
-                <option value="">Choisir un niveau</option>
-                {niveaux.map((n) => (
-                  <option key={n.idNiv || n.id} value={n.idNiv || n.id}>
-                    {n.intitule}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-[#19256c] mb-1">Date d’expiration (optionnelle)</label>
-            <input
-              type="date"
-              name="dateExpiration"
-              value={form.dateExpiration}
-              onChange={handleChange}
-              className="w-full px-3 py-2 border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20"
-            />
-          </div>
-          <button
-            type="submit"
-            disabled={generating || !form.mentionId || !form.niveauId}
-            className="px-5 py-2 rounded-lg bg-[#19256c] text-white text-sm font-semibold hover:bg-[#131d56] disabled:opacity-60 disabled:cursor-not-allowed transition-colors flex items-center gap-2"
-          >
-            {generating ? (
-              <>
-                <ArrowRight className="w-4 h-4 animate-spin" />
-                Génération…
-              </>
-            ) : (
-              <>
-                <FiKey className="w-4 h-4" />
-                Générer le code
-              </>
-            )}
-          </button>
         </form>
-      </div>
-
-      <div className="bg-[#f5f7fc] border border-[#e2e8f0] rounded-xl p-4">
-        <h3 className="text-sm font-medium text-[#19256c] mb-2">Comment ça marche</h3>
-        <ul className="text-sm text-slate-600 space-y-1 list-disc pl-5">
-          <li>Sélectionnez la mention et le niveau de la promotion.</li>
-          <li>Cliquez sur « Générer le code » : un code au format <code className="font-mono">IFT-XXXX-YYYY</code> est créé.</li>
-          <li>Copiez le code et communiquez-le à l’étudiant (il ne s’affiche qu’une fois).</li>
-          <li>L’étudiant saisit ce code + sa mention/niveau sur le portail pour accéder à son emploi du temps.</li>
-        </ul>
       </div>
     </div>
   );
 }
+
+export default GenerateCodeModal;

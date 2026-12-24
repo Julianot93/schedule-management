@@ -21,25 +21,25 @@ function CodeAccesDetailModal({ open, code, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#19256c]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto font-sans"
       role="dialog"
       aria-modal="true"
       aria-labelledby="code-detail-title"
     >
-      <div className="w-full max-w-md bg-white border border-[#e2e8f0] rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#f5f7fc]/60">
+      <div className="w-full max-w-md bg-ift-white border border-slate-200/80 rounded-2xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div>
-            <h2 id="code-detail-title" className="text-lg font-bold text-[#19256c]">
+            <h2 id="code-detail-title" className="text-xl font-bold text-slate-900">
               Détail du code d'accès
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               ID : {code.id.slice(0, 8)}…{code.id.slice(-4)}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-500 hover:text-[#19256c] rounded-lg hover:bg-white transition-colors"
+            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors shrink-0 cursor-pointer"
             aria-label="Fermer"
           >
             <FiX className="w-4 h-4" />
@@ -48,9 +48,9 @@ function CodeAccesDetailModal({ open, code, onClose }) {
 
         <div className="p-6 space-y-5 overflow-y-auto">
           {/* Statut */}
-          <div className="flex items-center gap-3 p-4 rounded-xl bg-white border border-[#e2e8f0]">
-            <div className={`w-10 h-10 rounded-lg flex items-center justify-center ${
-              isActive ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-100 text-slate-600'
+          <div className="flex items-center gap-3 p-4 rounded-2xl bg-ift-white border border-slate-200/80">
+            <div className={`w-10 h-10 rounded-xl flex items-center justify-center ${
+              isActive ? 'bg-emerald-50 text-emerald-600 border border-emerald-100' : 'bg-slate-100 text-slate-600 border border-slate-200/80'
             }`}>
               {isActive ? <FiShield className="w-5 h-5" /> : <FiAlertCircle className="w-5 h-5" />}
             </div>
@@ -64,58 +64,58 @@ function CodeAccesDetailModal({ open, code, onClose }) {
 
           {/* Promotion */}
           <div className="space-y-3">
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-[#f5f7fc]">
-              <FiUser className="w-5 h-5 text-[#19256c]" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
+              <FiUser className="w-5 h-5 text-ift-primary" />
               <div>
                 <p className="text-xs font-medium text-slate-500">Mention</p>
-                <p className="font-medium text-[#19256c]">{code.mentionNom || `Mention #${code.mentionId}`}</p>
+                <p className="font-medium text-ift-primary">{code.mentionNom || `Mention #${code.mentionId}`}</p>
               </div>
             </div>
-            <div className="flex items-center gap-3 p-3 rounded-lg bg-[#f5f7fc]">
-              <FiKey className="w-5 h-5 text-[#19256c]" />
+            <div className="flex items-center gap-3 p-3 rounded-xl bg-slate-50">
+              <FiKey className="w-5 h-5 text-ift-primary" />
               <div>
                 <p className="text-xs font-medium text-slate-500">Niveau</p>
-                <p className="font-medium text-[#19256c]">{code.niveauIntitule || `Niveau #${code.niveauId}`}</p>
+                <p className="font-medium text-ift-primary">{code.niveauIntitule || `Niveau #${code.niveauId}`}</p>
               </div>
             </div>
           </div>
 
           {/* Dates */}
-          <div className="border-t border-[#e2e8f0] pt-4 space-y-3">
+          <div className="border-t border-slate-100 pt-4 space-y-3">
             <div className="grid grid-cols-2 gap-3">
-              <div className="p-3 rounded-lg bg-white border border-[#e2e8f0]">
+              <div className="p-3 rounded-xl bg-ift-white border border-slate-200/80">
                 <p className="text-xs font-medium text-slate-500">Création</p>
-                <p className="font-mono text-sm text-[#19256c]">{formatDateTimeFr(code.dateCreation)}</p>
+                <p className="text-sm font-medium text-slate-800">{formatDateTimeFr(code.dateCreation)}</p>
               </div>
               {code.dateRenouvellement && (
-                <div className="p-3 rounded-lg bg-white border border-[#e2e8f0]">
+                <div className="p-3 rounded-xl bg-ift-white border border-slate-200/80">
                   <p className="text-xs font-medium text-slate-500">Dernier renouvellement</p>
-                  <p className="font-mono text-sm text-[#19256c]">{formatDateTimeFr(code.dateRenouvellement)}</p>
+                  <p className="text-sm font-medium text-slate-800">{formatDateTimeFr(code.dateRenouvellement)}</p>
                 </div>
               )}
             </div>
 
             <div className="grid grid-cols-2 gap-3">
               {code.dateExpiration && (
-                <div className={`p-3 rounded-lg ${isExpired ? 'bg-red-50 border-red-200' : 'bg-white border-[#e2e8f0]'}`}>
+                <div className={`p-3 rounded-xl ${isExpired ? 'bg-red-50 border border-red-200' : 'bg-ift-white border border-slate-200/80'}`}>
                   <p className="text-xs font-medium text-slate-500">Expiration</p>
-                  <p className={`font-mono text-sm ${isExpired ? 'text-red-700' : 'text-[#19256c]'}`}>
+                  <p className={`text-sm font-medium ${isExpired ? 'text-red-700' : 'text-slate-800'}`}>
                     {formatDateTimeFr(code.dateExpiration)}
                     {isExpired && ' (expiré)'}
                   </p>
                 </div>
               )}
               {code.dateDesactivation && (
-                <div className="p-3 rounded-lg bg-white border border-[#e2e8f0]">
+                <div className="p-3 rounded-xl bg-ift-white border border-slate-200/80">
                   <p className="text-xs font-medium text-slate-500">Désactivation</p>
-                  <p className="font-mono text-sm text-slate-700">{formatDateTimeFr(code.dateDesactivation)}</p>
+                  <p className="text-sm font-medium text-slate-700">{formatDateTimeFr(code.dateDesactivation)}</p>
                 </div>
               )}
             </div>
           </div>
 
           {/* Sécurité */}
-          <div className="border-t border-[#e2e8f0] pt-4">
+          <div className="border-t border-slate-100 pt-4">
             <p className="text-xs font-medium text-slate-500 mb-2">Sécurité</p>
             <div className="space-y-2 text-xs text-slate-600">
               <p>• Code haché avec scrypt (salt 16 octets, 100k itérations)</p>
@@ -126,11 +126,11 @@ function CodeAccesDetailModal({ open, code, onClose }) {
           </div>
         </div>
 
-        <div className="px-6 py-4 border-t border-[#e2e8f0] bg-[#f5f7fc] flex justify-end">
+        <div className="px-6 py-4 border-t border-slate-100 flex justify-end">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-[#19256c] hover:bg-[#131d56] text-white text-xs font-semibold"
+            className="px-4 py-2.5 rounded-xl bg-ift-primary hover:opacity-95 text-ift-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
           >
             Fermer
           </button>

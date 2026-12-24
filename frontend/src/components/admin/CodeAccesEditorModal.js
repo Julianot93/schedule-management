@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
-import { FiX, FiKey, FiAlertCircle } from "react-icons/fi";
+import { FiX, FiKey, FiAlertCircle, FiCopy, FiCheck, FiShield } from "react-icons/fi";
+import api from "../../hooks/api";
 
 function CodeAccesEditorModal({
   open,
@@ -18,21 +19,28 @@ function CodeAccesEditorModal({
     dateExpiration: "",
   });
   const [localError, setLocalError] = useState(null);
+  const [generatedCode, setGeneratedCode] = useState(null);
+  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     if (!open) return;
     setLocalError(null);
+    setGeneratedCode(null);
+    setCopied(false);
     setLoadingRefs(true);
-    Promise.all([
-      fetch("/api/mention")
-        .then((r) => r.json())
-        .then((d) => setMentions(d ?? []))
-        .catch(() => setMentions([])),
-      fetch("/api/niveau")
-        .then((r) => r.json())
-        .then((d) => setNiveaux(d ?? []))
-        .catch(() => setNiveaux([])),
-    ]).finally(() => setLoadingRefs(false));
+    Promise.all([api.get("/mention"), api.get("/niveau")])
+      .then(([mRes, nRes]) => {
+        setMentions(Array.isArray(mRes.data) ? mRes.data : []);
+        setNiveaux(Array.isArray(nRes.data) ? nRes.data : []);
+      })
+      .catch(() => {
+        setMentions([]);
+        setNiveaux([]);
+        setLocalError(
+          "Impossible de charger les mentions et niveaux. Vérifiez votre session.",
+        );
+      })
+      .finally(() => setLoadingRefs(false));
   }, [open]);
 
   // Sélectionne automatiquement le premier couple (mention, niveau) sans code actif
@@ -80,7 +88,7 @@ function CodeAccesEditorModal({
     setLocalError(null);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     setLocalError(null);
 
@@ -99,7 +107,21 @@ function CodeAccesEditorModal({
       return;
     }
 
-    onSubmit(form);
+    const newCode = await onSubmit(form);
+    if (newCode) {
+      setGeneratedCode(newCode);
+    }
+  };
+
+  const handleCopy = async () => {
+    if (!generatedCode) return;
+    try {
+      await navigator.clipboard.writeText(generatedCode);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setLocalError("Copie impossible : sélectionnez le code et copiez-le manuellement.");
+    }
   };
 
   if (!open) return null;
@@ -112,6 +134,7 @@ function CodeAccesEditorModal({
   );
 
   const selectedMentionLabel =
+    selectedMentionObj?.nomMention ||
     selectedMentionObj?.nomMent ||
     selectedMentionObj?.nom ||
     "Mention sélectionnée";
@@ -131,21 +154,21 @@ function CodeAccesEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#19256c]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto font-sans"
       role="dialog"
       aria-modal="true"
       aria-labelledby="code-editor-title"
     >
-      <div className="w-full max-w-2xl bg-white border border-[#e2e8f0] rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#f5f7fc]/60">
+      <div className="w-full max-w-2xl bg-ift-white border border-slate-200/80 rounded-2xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div>
             <h2
               id="code-editor-title"
-              className="text-lg font-bold text-[#19256c]"
+              className="text-xl font-bold text-slate-900"
             >
               Générer un nouveau code d&apos;accès
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Sélectionnez une mention et un niveau : un seul code actif par
               promotion.
             </p>
@@ -153,18 +176,60 @@ function CodeAccesEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-500 hover:text-[#19256c] rounded-lg hover:bg-white transition-colors"
+            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors shrink-0 cursor-pointer"
             aria-label="Fermer"
           >
             <FiX className="w-4 h-4" />
           </button>
         </div>
 
+        {generatedCode ? (
+          <div className="p-6 space-y-5 overflow-y-auto bg-emerald-50">
+            <div className="flex items-center gap-3 mb-2">
+              <FiShield className="w-5 h-5 text-emerald-600" />
+              <h3 className="text-lg font-bold text-slate-900">Code généré</h3>
+            </div>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={generatedCode}
+                readOnly
+                className="flex-1 px-4 py-3 bg-ift-white border border-slate-200 rounded-xl text-lg font-mono font-bold text-ift-primary focus:outline-none"
+              />
+              <button
+                type="button"
+                onClick={handleCopy}
+                className="px-4 py-3 rounded-xl bg-ift-primary text-ift-white text-sm font-semibold shadow-sm hover:opacity-95 transition-all active:scale-[0.98] cursor-pointer inline-flex items-center gap-2"
+              >
+                {copied ? <FiCheck className="w-4 h-4" /> : <FiCopy className="w-4 h-4" />}
+                {copied ? "Copié !" : "Copier le code"}
+              </button>
+            </div>
+            <p className="text-xs text-slate-500">
+              Ce code est affiché une seule fois. Communiquez-le aux étudiants
+              de la promotion concernée avant de fermer cette fenêtre.
+            </p>
+            {localError && (
+              <div role="alert" className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl">
+                {localError}
+              </div>
+            )}
+            <div className="flex justify-end pt-2">
+              <button
+                type="button"
+                onClick={onClose}
+                className="px-4 py-2.5 rounded-xl bg-ift-primary hover:opacity-95 text-ift-white text-sm font-semibold shadow-sm transition-all active:scale-[0.98] cursor-pointer"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        ) : (
         <form onSubmit={handleSubmit} className="p-6 space-y-5 overflow-y-auto">
           {displayedError && (
             <div
               role="alert"
-              className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+              className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
             >
               {displayedError}
             </div>
@@ -179,9 +244,9 @@ function CodeAccesEditorModal({
               {/* Sélection de la Mention */}
               <fieldset className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <legend className="text-sm font-semibold text-[#19256c]">
+                  <legend className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Mention concernée{" "}
-                    <span className="text-xs font-normal text-slate-500">
+                    <span className="text-xs font-normal normal-case tracking-normal text-slate-500">
                       (1 choix)
                     </span>
                   </legend>
@@ -189,7 +254,7 @@ function CodeAccesEditorModal({
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                   {mentions.map((m) => {
                     const mId = String(m.idMent ?? m.id);
-                    const mLabel = m.nomMent || m.nom;
+                    const mLabel = m.nomMention || m.nomMent || m.nom;
                     const selected = String(form.mentionId) === mId;
 
                     return (
@@ -197,8 +262,8 @@ function CodeAccesEditorModal({
                         key={mId}
                         className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
                           selected
-                            ? "border-[#19256c] bg-[#f5f7fc] text-[#19256c] font-semibold"
-                            : "border-[#e2e8f0] bg-white text-slate-700 hover:bg-[#f5f7fc]/50"
+                            ? "border-ift-primary bg-indigo-50 text-ift-primary font-semibold"
+                            : "border-slate-200 bg-ift-white text-slate-700 hover:bg-slate-50"
                         }`}
                       >
                         <input
@@ -207,7 +272,7 @@ function CodeAccesEditorModal({
                           value={mId}
                           checked={selected}
                           onChange={handleChange}
-                          className="h-4 w-4 text-[#19256c] border-[#e2e8f0] focus:ring-[#19256c]/20 shrink-0"
+                          className="h-4 w-4 text-ift-primary border-slate-300 focus:ring-indigo-500/20 shrink-0"
                         />
                         <span className="truncate">{mLabel}</span>
                       </label>
@@ -219,9 +284,9 @@ function CodeAccesEditorModal({
               {/* Sélection du Niveau */}
               <fieldset className="space-y-2">
                 <div className="flex items-baseline justify-between gap-2">
-                  <legend className="text-sm font-semibold text-[#19256c]">
+                  <legend className="text-xs font-semibold uppercase tracking-wider text-slate-500">
                     Niveau concerné{" "}
-                    <span className="text-xs font-normal text-slate-500">
+                    <span className="text-xs font-normal normal-case tracking-normal text-slate-500">
                       (1 choix)
                     </span>
                   </legend>
@@ -240,8 +305,8 @@ function CodeAccesEditorModal({
                         key={nId}
                         className={`flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg border text-sm cursor-pointer transition-colors ${
                           selected
-                            ? "border-[#19256c] bg-[#f5f7fc] text-[#19256c] font-semibold"
-                            : "border-[#e2e8f0] bg-white text-slate-700 hover:bg-[#f5f7fc]/50"
+                            ? "border-ift-primary bg-indigo-50 text-ift-primary font-semibold"
+                            : "border-slate-200 bg-ift-white text-slate-700 hover:bg-slate-50"
                         }`}
                       >
                         <span className="flex items-center gap-2.5 min-w-0">
@@ -251,7 +316,7 @@ function CodeAccesEditorModal({
                             value={nId}
                             checked={selected}
                             onChange={handleChange}
-                            className="h-4 w-4 text-[#19256c] border-[#e2e8f0] focus:ring-[#19256c]/20 shrink-0"
+                            className="h-4 w-4 text-ift-primary border-slate-300 focus:ring-indigo-500/20 shrink-0"
                           />
                           <span className="truncate">{nLabel}</span>
                         </span>
@@ -270,7 +335,7 @@ function CodeAccesEditorModal({
               {form.mentionId &&
                 form.niveauId &&
                 (existingActive ? (
-                  <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-lg text-xs text-amber-900 flex items-start gap-2.5">
+                  <div className="p-3.5 bg-amber-50 border border-amber-200 rounded-xl text-xs text-amber-900 flex items-start gap-2.5">
                     <FiAlertCircle className="w-4 h-4 text-amber-700 shrink-0 mt-0.5" />
                     <div className="space-y-0.5">
                       <div className="font-semibold">
@@ -285,9 +350,9 @@ function CodeAccesEditorModal({
                     </div>
                   </div>
                 ) : (
-                  <div className="p-3.5 bg-[#f5f7fc] border border-[#e2e8f0] rounded-lg text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div className="p-3.5 bg-slate-50 border border-slate-200/80 rounded-xl text-xs text-slate-700 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div>
-                      <div className="font-semibold text-[#19256c]">
+                      <div className="font-semibold text-slate-900">
                         Code pour {selectedMentionLabel} — {selectedNiveauLabel}
                       </div>
                       <div className="text-slate-600 mt-0.5">
@@ -295,7 +360,7 @@ function CodeAccesEditorModal({
                         niveau.
                       </div>
                     </div>
-                    <div className="font-mono text-xs font-semibold text-[#19256c] bg-white border border-[#e2e8f0] px-2.5 py-1 rounded-md shrink-0">
+                    <div className="text-xs font-semibold text-ift-primary bg-ift-white border border-slate-200 px-2.5 py-1 rounded-lg shrink-0">
                       {selectedMentionLabel} · {selectedNiveauLabel}
                     </div>
                   </div>
@@ -303,7 +368,7 @@ function CodeAccesEditorModal({
 
               {/* Date d'expiration (conservée de votre formulaire) */}
               <div>
-                <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+                <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                   Date d&apos;expiration (optionnelle)
                 </label>
                 <input
@@ -311,17 +376,17 @@ function CodeAccesEditorModal({
                   name="dateExpiration"
                   value={form.dateExpiration}
                   onChange={handleChange}
-                  className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                  className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800"
                 />
               </div>
 
               {/* Actions */}
-              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#e2e8f0]">
+              <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
                 <button
                   type="button"
                   onClick={onClose}
                   disabled={saving}
-                  className="px-4 py-2 text-sm font-semibold text-[#19256c] bg-white border border-[#e2e8f0] hover:bg-[#f5f7fc] rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   Annuler
                 </button>
@@ -334,7 +399,7 @@ function CodeAccesEditorModal({
                     !form.niveauId ||
                     Boolean(existingActive)
                   }
-                  className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#19256c] hover:bg-[#131d56] disabled:opacity-60 disabled:cursor-not-allowed rounded-lg transition-colors whitespace-nowrap shrink-0"
+                  className="inline-flex items-center gap-2 rounded-xl bg-ift-primary hover:opacity-95 px-4 py-2.5 text-sm font-semibold text-ift-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   {saving ? (
                     <>
@@ -352,6 +417,7 @@ function CodeAccesEditorModal({
             </>
           )}
         </form>
+        )}
       </div>
     </div>
   );

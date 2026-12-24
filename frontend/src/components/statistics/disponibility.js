@@ -9,7 +9,7 @@ import {
 } from "react-icons/md";
 import { FiSearch, FiClock } from "react-icons/fi";
 import api from "../../hooks/api";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { Loader } from "../spin/Spinner";
 
 const AVATAR_THEMES = [
@@ -135,12 +135,7 @@ const Disponibility = () => {
       .catch((err) => {
         console.error("Erreur de chargement :", err);
 
-        Swal.fire({
-          icon: "error",
-          title: "Erreur de chargement",
-          text: "Impossible de charger les disponibilités. Veuillez réessayer plus tard.",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur de chargement", { description: "Impossible de charger les disponibilités. Veuillez réessayer plus tard." });
       })
       .finally(() => {
         setLoading(false);

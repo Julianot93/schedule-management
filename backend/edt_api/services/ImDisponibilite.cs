@@ -1,3 +1,4 @@
+using System.Globalization;
 using AutoMapper;
 using edt_api.config;
 using edt_api.dtos;
@@ -192,5 +193,90 @@ public class ImDisponibilite : IDisponibilite
             .Where(d => d.IsDeleted)
             .ToListAsync();
         return _mapper.Map<IEnumerable<DispoDto>>(res);
+    }
+
+    // --- Espace enseignant : disponibilités du seul enseignant connecté ---
+
+    // Format de semaine retenu en base : "2026-12-14_2026-12-20" (lundi_dimanche)
+    private static string ComputeSemaine(DateOnly date)
+    {
+        var offset = ((int)date.DayOfWeek + 6) % 7;
+        var monday = date.AddDays(-offset);
+        var sunday = monday.AddDays(6);
+        return FormattableString.Invariant($"{monday:yyyy-MM-dd}_{sunday:yyyy-MM-dd}");
+    }
+
+    private static TeacherDispoDto ToTeacherDto(Disponibilite d) =>
+        new(d.numDispo, d.dateDispo, d.hDeb, d.hFin, d.semaine);
+
+    private async Task<bool> HasOverlapAsync(string enseignantId, DateOnly date, TimeOnly hDeb, TimeOnly hFin, string? excludeId)
+    {
+        return await _db.Disponibilites.AnyAsync(d =>
+            d.enseignantId == enseignantId &&
+            d.dateDispo == date &&
+            (excludeId == null || d.numDispo != excludeId) &&
+            hDeb < d.hFin && d.hDeb < hFin);
+    }
+
+    public async Task<IEnumerable<TeacherDispoDto>> GetTeacherAsync(string enseignantId, string? week)
+    {
+        var query = _db.Disponibilites
+            .Where(d => d.enseignantId == enseignantId);
+        if (!string.IsNullOrWhiteSpace(week))
+            query = query.Where(d => d.semaine == week);
+
+        var res = await query
+            .OrderBy(d => d.dateDispo)
+            .ThenBy(d => d.hDeb)
+            .ToListAsync();
+        return res.Select(ToTeacherDto).ToList();
+    }
+
+    public async Task<TeacherDispoDto> CreateTeacherAsync(string enseignantId, TeacherCreateDispoDto dto)
+    {
+        if (await HasOverlapAsync(enseignantId, dto.dateDispo, dto.hDeb, dto.hFin, null))
+            throw new InvalidOperationException("Cette plage horaire chevauche une disponibilité déjà enregistrée.");
+
+        var data = new Disponibilite
+        {
+            dateDispo = dto.dateDispo,
+            hDeb = dto.hDeb,
+            hFin = dto.hFin,
+            enseignantId = enseignantId,
+            semaine = ComputeSemaine(dto.dateDispo)
+        };
+        _db.Disponibilites.Add(data);
+        await _db.SaveChangesAsync();
+        return ToTeacherDto(data);
+    }
+
+    public async Task<TeacherDispoDto?> UpdateTeacherAsync(string enseignantId, string id, TeacherCreateDispoDto dto)
+    {
+        var res = await _db.Disponibilites
+            .FirstOrDefaultAsync(d => d.numDispo == id && d.enseignantId == enseignantId);
+        if (res == null) return null;
+
+        if (await HasOverlapAsync(enseignantId, dto.dateDispo, dto.hDeb, dto.hFin, id))
+            throw new InvalidOperationException("Cette plage horaire chevauche une disponibilité déjà enregistrée.");
+
+        res.dateDispo = dto.dateDispo;
+        res.hDeb = dto.hDeb;
+        res.hFin = dto.hFin;
+        res.semaine = ComputeSemaine(dto.dateDispo);
+        await _db.SaveChangesAsync();
+        return ToTeacherDto(res);
+    }
+
+    // Annulation/suppression d'une disponibilité : suppression douce,
+    // restaurable par l'administration depuis la corbeille.
+    public async Task<bool> DeleteTeacherAsync(string enseignantId, string id)
+    {
+        var res = await _db.Disponibilites
+            .FirstOrDefaultAsync(d => d.numDispo == id && d.enseignantId == enseignantId);
+        if (res == null) return false;
+        res.IsDeleted = true;
+        res.DeletedAt = DateTime.UtcNow;
+        await _db.SaveChangesAsync();
+        return true;
     }
 }

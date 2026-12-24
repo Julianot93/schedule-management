@@ -55,6 +55,14 @@ public class AdminAccessCodeController : ControllerBase
         return NoContent();
     }
 
+    [HttpDelete("{id}/definitive")]
+    public async Task<ActionResult> SupprimerCode(string id)
+    {
+        var ok = await _service.SupprimerCodeAsync(id);
+        if (!ok) return NotFound(new { message = "Code d'accès introuvable." });
+        return NoContent();
+    }
+
     [HttpPost("{id}/reactiver")]
     public async Task<ActionResult> ReactiverCode(string id)
     {

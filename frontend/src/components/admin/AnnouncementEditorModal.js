@@ -1,18 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-  FiPlus,
-  FiTrash2,
-  FiEye,
-  FiEyeOff,
-  FiSearch,
-  FiSend,
-  FiEdit2,
-  FiArchive,
-  FiX,
-  FiSave,
-  FiCheck,
-} from "react-icons/fi";
-import { BsPinAngle, BsPinAngleFill } from "react-icons/bs";
+import { FiSend, FiX, FiSave, FiCheck } from "react-icons/fi";
+import { RichTextEditor, extractPlainText } from "./RichTextEditor";
 
 const ALL_MENTIONS = [
   "Informatique",
@@ -79,7 +67,7 @@ function MultiCheckboxGroup({
     <div className="space-y-2">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div>
-          <span className="block text-sm font-medium text-[#19256c]">
+          <span className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
             {label}
           </span>
           {hint && <span className="block text-xs text-slate-500">{hint}</span>}
@@ -87,14 +75,14 @@ function MultiCheckboxGroup({
         <button
           type="button"
           onClick={toggleAll}
-          className="text-xs font-semibold text-[#19256c] hover:underline"
+          className="text-xs font-semibold text-ift-primary hover:underline cursor-pointer"
         >
           {allSelected ? "Tout désélectionner" : "Tout sélectionner"}
         </button>
       </div>
 
       <div
-        className={`grid ${gridColsClass} gap-2 p-3 rounded-lg border border-[#e2e8f0] bg-[#f5f7fc]/60`}
+        className={`grid ${gridColsClass} gap-2 p-3 rounded-xl border border-slate-200/80 bg-slate-50/50`}
       >
         {options.map((option) => {
           const checked = selected.includes(option);
@@ -103,8 +91,8 @@ function MultiCheckboxGroup({
               key={option}
               className={`flex items-center gap-2 px-2.5 py-1.5 rounded-md border text-xs font-medium cursor-pointer transition-colors ${
                 checked
-                  ? "bg-[#19256c] text-white border-[#19256c]"
-                  : "bg-white text-[#19256c] border-[#e2e8f0] hover:bg-[#f5f7fc]"
+                  ? "bg-ift-primary text-ift-white border-ift-primary"
+                  : "bg-ift-white text-slate-700 border-slate-200 hover:bg-slate-50"
               }`}
             >
               <input
@@ -116,8 +104,8 @@ function MultiCheckboxGroup({
               <span
                 className={`w-3.5 h-3.5 rounded flex items-center justify-center border shrink-0 ${
                   checked
-                    ? "bg-white border-white text-[#19256c]"
-                    : "border-slate-300 bg-white"
+                    ? "bg-ift-white border-white text-ift-primary"
+                    : "border-slate-300 bg-ift-white"
                 }`}
               >
                 {checked && <FiCheck className="w-2.5 h-2.5 stroke-[3]" />}
@@ -210,12 +198,34 @@ function AnnouncementEditorModal({
   const validateAndSubmit = (publishNow) => {
     setLocalError(null);
 
+    if (title.trim().length < 4) {
+      setLocalError("Le titre doit contenir au moins 4 caractères.");
+      return;
+    }
     if (mentions.length === 0) {
       setLocalError("Veuillez sélectionner au moins une mention concernée.");
       return;
     }
     if (niveaux.length === 0) {
       setLocalError("Veuillez sélectionner au moins un niveau concerné.");
+      return;
+    }
+    if (summary.trim().length < 8) {
+      setLocalError(
+        "Le résumé d'accroche doit contenir au moins 8 caractères.",
+      );
+      return;
+    }
+
+    const visibleText = extractPlainText(content);
+    if (visibleText.length < 10) {
+      setLocalError("Le contenu complet doit contenir au moins 10 caractères.");
+      return;
+    }
+    if (visibleText.length > 20000) {
+      setLocalError(
+        "Le contenu complet ne peut pas dépasser 20 000 caractères.",
+      );
       return;
     }
 
@@ -243,21 +253,21 @@ function AnnouncementEditorModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-[#19256c]/45 p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto font-sans"
       role="dialog"
       aria-modal="true"
       aria-labelledby="ann-editor-title"
     >
-      <div className="w-full max-w-3xl bg-white border border-[#e2e8f0] rounded-xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
-        <div className="flex items-center justify-between px-6 py-4 border-b border-[#e2e8f0] bg-[#f5f7fc]/60">
+      <div className="w-full max-w-3xl bg-ift-white border border-slate-200/80 rounded-2xl overflow-hidden max-h-[92vh] flex flex-col shadow-xl">
+        <div className="flex items-center justify-between px-6 py-4 border-b border-slate-100">
           <div>
             <h2
               id="ann-editor-title"
-              className="text-lg font-bold text-[#19256c]"
+              className="text-xl font-bold text-slate-900"
             >
               {editing ? "Modifier l'annonce" : "Nouvelle annonce académique"}
             </h2>
-            <p className="text-xs text-slate-600 mt-0.5">
+            <p className="text-xs text-slate-500 mt-0.5">
               Ciblez précisément les mentions et niveaux concernés avant
               publication vers l'espace étudiant.
             </p>
@@ -265,7 +275,7 @@ function AnnouncementEditorModal({
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-500 hover:text-[#19256c] rounded-lg hover:bg-white transition-colors"
+            className="w-8 h-8 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 hover:bg-slate-200 transition-colors shrink-0 cursor-pointer"
             aria-label="Fermer"
           >
             <FiX className="w-4 h-4" />
@@ -282,14 +292,14 @@ function AnnouncementEditorModal({
           {displayedError && (
             <div
               role="alert"
-              className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-lg"
+              className="p-3 text-sm text-red-800 bg-red-50 border border-red-200 rounded-xl"
             >
               {displayedError}
             </div>
           )}
 
           <div>
-            <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
               Titre de l'annonce
             </label>
             <input
@@ -300,19 +310,19 @@ function AnnouncementEditorModal({
               value={title}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Ex. Ouverture des inscriptions aux rattrapages de février"
-              className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+              className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800 placeholder:text-slate-400"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Catégorie
               </label>
               <select
                 value={category}
                 onChange={(e) => setCategory(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800"
               >
                 {CATEGORIES.map((cat) => (
                   <option key={cat} value={cat}>
@@ -323,13 +333,13 @@ function AnnouncementEditorModal({
             </div>
 
             <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Niveau de priorité
               </label>
               <select
                 value={priority}
                 onChange={(e) => setPriority(e.target.value)}
-                className="w-full px-3 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800"
               >
                 {PRIORITIES.map((p) => (
                   <option key={p.value} value={p.value}>
@@ -359,7 +369,7 @@ function AnnouncementEditorModal({
           />
 
           <div>
-            <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+            <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
               Résumé d'accroche
             </label>
             <input
@@ -370,29 +380,29 @@ function AnnouncementEditorModal({
               value={summary}
               onChange={(e) => setSummary(e.target.value)}
               placeholder="Synthèse en une ou deux phrases visible dans la liste étudiante"
-              className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+              className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800 placeholder:text-slate-400"
             />
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+            <label
+              htmlFor="ann-content-editor"
+              className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5"
+            >
               Contenu complet
             </label>
-            <textarea
-              required
-              minLength={10}
-              maxLength={8000}
-              rows={5}
+            <RichTextEditor
+              id="ann-content-editor"
               value={content}
-              onChange={(e) => setContent(e.target.value)}
-              placeholder="Détails, consignes, horaires, lieux et contacts utiles pour les étudiants…"
-              className="w-full px-3.5 py-2.5 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c] resize-y"
+              onChange={setContent}
+              maxLength={20000}
+              placeholder="Rédigez votre annonce : paragraphes, listes à puces ou numérotées, gras, italique ou fond coloré…"
             />
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Chemin PDF (optionnel)
               </label>
               <input
@@ -400,11 +410,11 @@ function AnnouncementEditorModal({
                 value={pdfPath}
                 onChange={(e) => setPdfPath(e.target.value)}
                 placeholder="/uploads/annonce.pdf"
-                className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800 placeholder:text-slate-400"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 IDs EDT liés (csv, optionnel)
               </label>
               <input
@@ -412,21 +422,21 @@ function AnnouncementEditorModal({
                 value={edtIds}
                 onChange={(e) => setEdtIds(e.target.value)}
                 placeholder="Ex. 101,102,103"
-                className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800 placeholder:text-slate-400"
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 items-end pt-1">
             <div>
-              <label className="block text-sm font-medium text-[#19256c] mb-1.5">
+              <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1.5">
                 Date d'expiration (optionnelle)
               </label>
               <input
                 type="date"
                 value={expiresDate}
                 onChange={(e) => setExpiresDate(e.target.value)}
-                className="w-full px-3.5 py-2 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c]"
+                className="w-full border border-slate-200 bg-slate-50/50 px-3.5 py-2.5 text-sm rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-ift-primary transition-all text-slate-800"
               />
             </div>
 
@@ -435,20 +445,20 @@ function AnnouncementEditorModal({
                 type="checkbox"
                 checked={pinned}
                 onChange={(e) => setPinned(e.target.checked)}
-                className="w-4 h-4 rounded border-[#e2e8f0] text-[#19256c] focus:ring-[#19256c]"
+                className="w-4 h-4 rounded border-slate-300 text-ift-primary focus:ring-indigo-500/20"
               />
-              <span className="text-sm text-[#19256c] font-medium">
+              <span className="text-sm text-ift-primary font-medium">
                 Épingler en tête de l'espace étudiant
               </span>
             </label>
           </div>
 
-          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-[#e2e8f0]">
+          <div className="flex flex-wrap items-center justify-end gap-3 pt-4 border-t border-slate-100">
             <button
               type="button"
               onClick={onClose}
               disabled={saving}
-              className="px-4 py-2 text-sm font-semibold text-[#19256c] bg-white border border-[#e2e8f0] hover:bg-[#f5f7fc] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="px-4 py-2.5 rounded-xl border border-slate-200 text-slate-600 text-sm font-semibold hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               Annuler
             </button>
@@ -457,7 +467,7 @@ function AnnouncementEditorModal({
               type="button"
               disabled={saving}
               onClick={() => validateAndSubmit(false)}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-[#19256c] bg-[#f5f7fc] hover:bg-[#e2e8f0]/70 border border-[#e2e8f0] rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-ift-white text-slate-700 text-sm font-semibold shadow-2xs hover:bg-slate-50 hover:border-slate-300 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FiSave className="w-4 h-4 shrink-0" />
               <span>Enregistrer en brouillon</span>
@@ -466,7 +476,7 @@ function AnnouncementEditorModal({
             <button
               type="submit"
               disabled={saving}
-              className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold text-white bg-[#19256c] hover:bg-[#131d56] disabled:opacity-60 rounded-lg transition-colors whitespace-nowrap shrink-0"
+              className="inline-flex items-center gap-2 rounded-xl bg-ift-primary hover:opacity-95 px-4 py-2.5 text-sm font-semibold text-ift-white shadow-sm transition-all active:scale-[0.98] disabled:opacity-60 whitespace-nowrap shrink-0 cursor-pointer"
             >
               <FiSend className="w-4 h-4 shrink-0" />
               <span>

@@ -197,8 +197,13 @@ export default function App() {
         if (currentWeek) {
           setSelectedWeekId(currentWeek.id);
         }
-        if (data.mentions[0]) {
+        if (data.access?.mentionId) {
+          setSelectedMentionId(data.access.mentionId);
+        } else if (data.mentions[0]) {
           setSelectedMentionId(data.mentions[0].id);
+        }
+        if (data.access?.niveauId) {
+          setSelectedLevelId(data.access.niveauId);
         }
         if (data.teachers[0]) {
           setSelectedTeacherId(data.teachers[0].id);
@@ -565,6 +570,13 @@ export default function App() {
                 announcements={portalData.announcements}
                 institutionName={portalData.institutionName}
                 onBackToSchedule={() => handleSelectTab('schedule')}
+                onOpenAnnouncement={(id) => {
+                  if (!authToken) return;
+                  void fetch(`/api/portal/announcements/${id}/view`, {
+                    method: 'POST',
+                    headers: { Authorization: `Bearer ${authToken}` },
+                  }).catch(() => undefined);
+                }}
               />
             )}
 

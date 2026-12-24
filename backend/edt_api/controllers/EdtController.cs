@@ -1,11 +1,13 @@
 using edt_api.dtos;
 using edt_api.services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace edt_api.controllers;
 
 [ApiController]
 [Route("api/edt")]
+[Authorize]
 public class EdtController: ControllerBase
 {
     private readonly IEdt _service;
@@ -16,6 +18,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpGet("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<EdtDto>>> GetAll(
         string id,
         [FromQuery] DateOnly? startDate,
@@ -26,6 +29,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpGet("{id}/week_{week}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<IEnumerable<EdtDto>>> GetEdtByWeek(string id, string week)
     {
         var result = await _service.GetEdtByWeek(id, week);
@@ -33,6 +37,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpGet("teacher/my-schedule")]
+    [Authorize(Policy = "TeacherOnly")]
     public async Task<ActionResult<IEnumerable<EdtDto>>> GetTeacherSchedule(
         [FromQuery] string? week = null)
     {
@@ -48,6 +53,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpGet("filter/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<EdtDto>> GetById(string id)
     {
         var res = await _service.GetByIdAsync(id);
@@ -55,6 +61,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<EdtDto>> Create([FromBody] CreateEdtDto dto)
     {
         try
@@ -74,6 +81,7 @@ public class EdtController: ControllerBase
     }
     
     [HttpPut("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Update(string id, UpdateEdtDto dto)
     {
         var ok = await _service.UpdateAsync(id, dto);
@@ -81,6 +89,7 @@ public class EdtController: ControllerBase
     }
     
     [HttpPut("cancel/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Cancel(string id)
     {
         var ok = await _service.CancelAsync(id);
@@ -88,6 +97,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpPut("status/{id}/done")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> UpdateStatus(string id)
     {
         var ok = await _service.UpdateStatusAsync(id);
@@ -95,6 +105,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Delete(string id)
     {
         var ok = await _service.DeleteAsync(id);
@@ -102,10 +113,12 @@ public class EdtController: ControllerBase
     }
 
     [HttpGet("deleted")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> GetDeleted()
         => Ok(await _service.GetDeletedAsync());
 
     [HttpPut("restore/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Restore(string id)
     {
         var ok = await _service.RestoreAsync(id);
@@ -113,6 +126,7 @@ public class EdtController: ControllerBase
     }
 
     [HttpDelete("permanent/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> PermanentDelete(string id)
     {
         var ok = await _service.PermanentDeleteAsync(id);

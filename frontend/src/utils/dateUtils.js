@@ -122,29 +122,17 @@ export function getMessageStatusColor(status) {
 
 export function getWeekRange(weekString) {
   try {
-    const [year, week] = weekString.split("-W");
-    if (!year || !week) return null;
-
-    const yearNum = parseInt(year, 10);
-    const weekNum = parseInt(week, 10);
-
-    const jan1 = new Date(yearNum, 0, 1);
-    const dayOfWeek = jan1.getDay();
-
-    const firstMonday = new Date(jan1);
-    if (dayOfWeek <= 4) {
-      firstMonday.setDate(jan1.getDate() - dayOfWeek + 1);
-    } else {
-      firstMonday.setDate(jan1.getDate() - dayOfWeek + 8);
-    }
-
-    const targetMonday = new Date(firstMonday);
-    targetMonday.setDate(firstMonday.getDate() + (weekNum - 1) * 7);
-
-    const targetSunday = new Date(targetMonday);
-    targetSunday.setDate(targetMonday.getDate() + 6);
-
-    return { start: targetMonday, end: targetSunday };
+    // Format BDD : "2026-12-14_2026-12-20" (lundi_dimanche)
+    const [startStr, endStr] = String(weekString).split("_");
+    const parse = (s) => {
+      const [y, m, d] = String(s || "").split("-").map(Number);
+      return y && m && d ? new Date(y, m - 1, d) : null;
+    };
+    const start = parse(startStr);
+    if (!start) return null;
+    const end = parse(endStr) || new Date(start);
+    if (!parse(endStr)) end.setDate(start.getDate() + 6);
+    return { start, end };
   } catch {
     return null;
   }

@@ -108,7 +108,19 @@ public class ImEdt : IEdt
         }
 
         var result = await query.ToListAsync();
-        return _mapper.Map<IEnumerable<EdtDto>>(result);
+
+        // Espace enseignant : seuls les cours inclus dans une publication
+        // au statut « Publié » sont visibles.
+        var publishedEdtIds = await _db.Publications
+            .AsNoTracking()
+            .Where(p => p.status == "Publié")
+            .Select(p => p.edtIds)
+            .ToListAsync();
+        var publishedSet = new HashSet<string>(publishedEdtIds.SelectMany(ids =>
+            (ids ?? string.Empty).Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)));
+        var published = result.Where(e => publishedSet.Contains(e.numEd)).ToList();
+
+        return _mapper.Map<IEnumerable<EdtDto>>(published);
     }
 
     public async Task<EdtDto?> GetByIdAsync(string id)

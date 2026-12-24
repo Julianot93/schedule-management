@@ -2,12 +2,8 @@ import { useState, useEffect } from "react";
 import { FiBell, FiPhone, FiCheckCircle, FiXCircle, FiKey } from "react-icons/fi";
 import { usePushSubscription } from "../../hooks/usePushSubscription";
 import api from "../../hooks/api";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
-const swalTheme = {
-  backdrop: "rgba(25, 37, 108, 0.35)",
-  confirmButtonColor: "#19256c"
-};
 
 export default function PushSubscriptionManager() {
   const {
@@ -52,13 +48,9 @@ export default function PushSubscriptionManager() {
       setValidationMessage(resultat.message || "Code d'accès invalide.");
     } else {
       setValidationMessage(`Code validé : ${resultat.mentionNom} - ${resultat.niveauIntitule}`);
-      Swal.fire({
-        ...swalTheme,
-        icon: "success",
-        title: "Accès validé",
-        text: `Vous êtes rattaché à ${resultat.mentionNom} (${resultat.niveauIntitule}).`,
-        timer: 2500,
-        showConfirmButton: false
+      toast.success("Accès validé", {
+        description: `Vous êtes rattaché à ${resultat.mentionNom} (${resultat.niveauIntitule}).`,
+        duration: 2500,
       });
     }
   };
@@ -71,21 +63,12 @@ export default function PushSubscriptionManager() {
     );
     if (ok) {
       setEnabled(true);
-      Swal.fire({
-        ...swalTheme,
-        icon: "success",
-        title: "Notifications activées",
-        text: "Vous recevrez désormais les notifications SchedConnect pour votre mention et niveau.",
-        timer: 2500,
-        showConfirmButton: false
+      toast.success("Notifications activées", {
+        description: "Vous recevrez désormais les notifications SchedConnect pour votre mention et niveau.",
+        duration: 2500,
       });
     } else {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Échec",
-        text: "Impossible d'activer les notifications push."
-      });
+      toast.error("Échec", { description: "Impossible d'activer les notifications push." });
     }
   };
 

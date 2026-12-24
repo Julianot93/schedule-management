@@ -54,23 +54,25 @@ export function getSessionStatusColor(status) {
     case "Annulé":
       return "bg-red-100 text-red-600";
     case "Terminé":
-      return "bg-slate-100 text-slate-600";
+      return "bg-ift-background text-ift-muted";
     case "Salle modifiée":
       return "bg-amber-100 text-amber-600";
     default:
-      return "bg-primary-100 text-primary-600";
+      return "bg-ift-background text-ift-primary";
   }
 }
 
 export function getWeekRange(weekString) {
   if (!weekString) return "";
-  const [year, week] = weekString.split("-W").map(Number);
-  const firstDayOfYear = new Date(year, 0, 1);
-  const daysOffset = (week - 1) * 7;
-  const monday = new Date(firstDayOfYear);
-  monday.setDate(firstDayOfYear.getDate() + daysOffset - firstDayOfYear.getDay() + 1);
-  const sunday = new Date(monday);
-  sunday.setDate(monday.getDate() + 6);
+  const [startStr, endStr] = String(weekString).split("_");
+  const parse = (s) => {
+    const [y, m, d] = String(s || "").split("-").map(Number);
+    return y && m && d ? new Date(y, m - 1, d) : null;
+  };
+  const monday = parse(startStr);
+  if (!monday) return "";
+  const sunday = parse(endStr) || new Date(monday);
+  if (!parse(endStr)) sunday.setDate(monday.getDate() + 6);
   return `${monday.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit" })} - ${sunday.toLocaleDateString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" })}`;
 }
 

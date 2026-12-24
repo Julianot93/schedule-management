@@ -6,9 +6,10 @@ import {
   FiChevronLeft,
   FiChevronRight,
   FiRefreshCw,
+  FiX,
 } from "react-icons/fi";
 import api from "../hooks/api";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 const PAGE_SIZE = 20;
 
@@ -20,6 +21,7 @@ const Audit = () => {
   const [pageSize, setPageSize] = useState(PAGE_SIZE);
   const [totalItems, setTotalItems] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [selectedLog, setSelectedLog] = useState(null);
 
   const fetchAuditLogs = (targetPage = page) => {
     setLoading(true);
@@ -43,12 +45,7 @@ const Audit = () => {
         setAuditLogs([]);
         setTotalItems(0);
         setTotalPages(0);
-        Swal.fire({
-          title: "Erreur",
-          text: "Impossible de charger les logs d'audit.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: "Impossible de charger les logs d'audit." });
       })
       .finally(() => {
         setLoading(false);
@@ -230,18 +227,7 @@ const Audit = () => {
                             <button
                               title="Voir les détails"
                               className="p-2 rounded-xl bg-slate-100 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 transition-colors cursor-pointer"
-                              onClick={() => {
-                                Swal.fire({
-                                  title: "Détails de l'action",
-                                  html: `
-                                    <div class="text-left space-y-2 text-sm">
-                                      <p><strong>Ancienne valeur:</strong> <span class="text-slate-500">${log.oldValues || "—"}</span></p>
-                                      <p><strong>Nouvelle valeur:</strong> <span class="text-slate-500">${log.newValues || "—"}</span></p>
-                                    </div>
-                                  `,
-                                  confirmButtonText: "Fermer",
-                                });
-                              }}
+                              onClick={() => setSelectedLog(log)}
                             >
                               <FiActivity className="w-4 h-4" />
                             </button>
@@ -325,6 +311,66 @@ const Audit = () => {
           </div>
         </div>
       </div>
+
+      {selectedLog && (
+        <div
+          className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setSelectedLog(null);
+          }}
+        >
+          <div
+            role="dialog"
+            aria-modal="true"
+            aria-label="Détails de l'action"
+            className="w-full max-w-lg rounded-2xl border border-slate-200/80 bg-ift-white shadow-xl"
+          >
+            <div className="flex items-center justify-between gap-4 border-b-2 border-ift-primary p-6">
+              <div className="flex items-center gap-3">
+                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-ift-primary text-ift-white shadow-xs">
+                  <FiActivity className="h-5 w-5" />
+                </div>
+                <h3 className="text-lg font-bold tracking-tight text-slate-900">
+                  Détails de l&apos;action
+                </h3>
+              </div>
+              <button
+                type="button"
+                onClick={() => setSelectedLog(null)}
+                aria-label="Fermer"
+                className="cursor-pointer rounded-full bg-slate-100 p-1.5 text-slate-500 transition-colors hover:bg-slate-200 hover:text-slate-700"
+              >
+                <FiX className="h-4 w-4" />
+              </button>
+            </div>
+
+            <div className="max-h-[60vh] space-y-4 overflow-y-auto p-6 text-sm">
+              <div>
+                <p className="font-semibold text-slate-900">Ancienne valeur</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-slate-500">
+                  {selectedLog.oldValues || "—"}
+                </p>
+              </div>
+              <div>
+                <p className="font-semibold text-slate-900">Nouvelle valeur</p>
+                <p className="mt-1 whitespace-pre-wrap break-words text-slate-500">
+                  {selectedLog.newValues || "—"}
+                </p>
+              </div>
+            </div>
+
+            <div className="flex justify-end border-t border-slate-100 px-6 py-4">
+              <button
+                type="button"
+                onClick={() => setSelectedLog(null)}
+                className="cursor-pointer rounded-xl border border-slate-200 bg-ift-white px-4 py-2.5 text-sm font-semibold text-slate-700 shadow-2xs transition-colors hover:border-slate-300 hover:bg-slate-50"
+              >
+                Fermer
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

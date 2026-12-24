@@ -127,7 +127,12 @@ public class TeacherAuthController : ControllerBase
     {
         var user = await _service.getUserConnected(dto);
         if (user == null)
-            return Unauthorized(new { success = false, message = "Email ou mot de passe invalide" });
+            return Unauthorized(new { success = false, message = "Identifiants incorrects. Veuillez vérifier votre email et votre mot de passe." });
+
+        // Cet endpoint est réservé à l'espace Enseignant : le rôle réel
+        // (base de données) doit être Enseignant, sinon refus avant cookie/token.
+        if (!UtilisateurController.IsTeacherSpaceRole(user.role))
+            return StatusCode(StatusCodes.Status403Forbidden, new { success = false, message = "Votre compte ne possède pas les autorisations nécessaires pour accéder à l'espace Enseignant." });
 
         if (dto.client == "web")
         {

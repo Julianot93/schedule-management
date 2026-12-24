@@ -10,7 +10,8 @@ import {
   Clock,
 } from "lucide-react";
 import { format } from "date-fns";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
+import { useConfirm } from "../common/ConfirmDialog";
 import api from "../../hooks/api";
 
 const STATUS_STYLES = {
@@ -45,6 +46,7 @@ const PublicationHistoryModal = ({ isOpen, onClose }) => {
   const [publications, setPublications] = useState([]);
   const [loading, setLoading] = useState(false);
   const [deletingId, setDeletingId] = useState(null);
+  const confirm = useConfirm();
 
   const loadHistory = useCallback(() => {
     setLoading(true);
@@ -53,12 +55,7 @@ const PublicationHistoryModal = ({ isOpen, onClose }) => {
       .then((res) => setPublications(res.data || []))
       .catch((err) => {
         console.error("Erreur de chargement de l'historique :", err);
-        Swal.fire({
-          title: "Erreur",
-          text: "Impossible de charger l'historique des publications.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: "Impossible de charger l'historique des publications." });
       })
       .finally(() => setLoading(false));
   }, []);
@@ -70,20 +67,17 @@ const PublicationHistoryModal = ({ isOpen, onClose }) => {
   if (!isOpen) return null;
 
   const handleDelete = async (pub) => {
-    const confirmation = await Swal.fire({
+    const confirmed = await confirm({
       title: "Supprimer la publication",
-      text: `Voulez-vous supprimer la publication du ${formatDay(
+      message: `Voulez-vous supprimer la publication du ${formatDay(
         pub.dateDebut,
       )} au ${formatDay(pub.dateFin)} ? Cette action est irréversible.`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#dc2626",
-      cancelButtonColor: "#64748b",
-      confirmButtonText: "Supprimer",
-      cancelButtonText: "Annuler",
+      confirmText: "Supprimer",
+      cancelText: "Annuler",
+      variant: "danger",
     });
 
-    if (!confirmation.isConfirmed) return;
+    if (!confirmed) return;
 
     setDeletingId(pub.idPublication);
     try {
@@ -91,20 +85,10 @@ const PublicationHistoryModal = ({ isOpen, onClose }) => {
       setPublications((prev) =>
         prev.filter((item) => item.idPublication !== pub.idPublication),
       );
-      Swal.fire({
-        title: "Supprimée",
-        text: "La publication a été supprimée de l'historique.",
-        icon: "success",
-        confirmButtonText: "OK",
-      });
+      toast.success("Supprimée", { description: "La publication a été supprimée de l'historique." });
     } catch (err) {
       console.error("Erreur de suppression de la publication :", err);
-      Swal.fire({
-        title: "Erreur",
-        text: "Impossible de supprimer cette publication.",
-        icon: "error",
-        confirmButtonText: "OK",
-      });
+      toast.error("Erreur", { description: "Impossible de supprimer cette publication." });
     } finally {
       setDeletingId(null);
     }

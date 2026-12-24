@@ -31,6 +31,8 @@ public class AppDbContext : DbContext
     public DbSet<MatiereNiveau> MatiereNiveaux => Set<MatiereNiveau>();
     public DbSet<AuditLog> AuditLogs => Set<AuditLog>();
     public DbSet<Publication> Publications => Set<Publication>();
+    public DbSet<Annonce> Annonces => Set<Annonce>();
+    public DbSet<AnnonceLecture> AnnounceLectures => Set<AnnonceLecture>();
     public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<PushSubscription> PushSubscriptions => Set<PushSubscription>();
     public DbSet<Etudiant> Etudiants => Set<Etudiant>();
@@ -187,6 +189,17 @@ public class AppDbContext : DbContext
         modelBuilder.Entity<CalendrierAcademique>().HasQueryFilter(c => !c.IsDeleted);
         modelBuilder.Entity<Activite>().HasQueryFilter(a => !a.IsDeleted);
         modelBuilder.Entity<Publication>().HasQueryFilter(p => !p.IsDeleted);
+        modelBuilder.Entity<Annonce>().HasQueryFilter(a => !a.IsDeleted);
+
+        modelBuilder.Entity<AnnonceLecture>()
+            .HasIndex(l => new { l.IdAnnonce, l.UtilisateurId })
+            .IsUnique();
+
+        modelBuilder.Entity<AnnonceLecture>()
+            .HasOne(l => l.Annonce)
+            .WithMany()
+            .HasForeignKey(l => l.IdAnnonce)
+            .OnDelete(DeleteBehavior.Cascade);
         modelBuilder.Entity<Notification>().HasQueryFilter(n => !n.IsDeleted);
 
         modelBuilder.Entity<PushSubscription>()

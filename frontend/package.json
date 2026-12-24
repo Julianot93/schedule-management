@@ -6,6 +6,7 @@
     "@emotion/react": "^11.14.0",
     "@emotion/styled": "^11.14.1",
     "@hookform/resolvers": "^5.2.1",
+    "@microsoft/signalr": "^8.0.29",
     "@mui/icons-material": "^7.3.8",
     "@mui/material": "^7.3.8",
     "@testing-library/dom": "^10.4.0",
@@ -36,7 +37,6 @@
     "recharts": "^3.1.0",
     "sonner": "^2.0.8",
     "styled-components": "^6.3.11",
-    "sweetalert2": "^11.26.20",
     "web-vitals": "^2.1.4",
     "xlsx": "^0.18.5",
     "yup": "^1.7.0"

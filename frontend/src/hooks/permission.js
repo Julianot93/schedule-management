@@ -13,6 +13,7 @@ export const permissionsByRole = {
     demoMessages: true,
     annonces: true,
     accessCodes: true,
+    messages: true,
 
     addPlanning: false,
     add: true,
@@ -35,6 +36,7 @@ export const permissionsByRole = {
     demoMessages: false,
     annonces: true,
     accessCodes: true,
+    messages: true,
 
     addPlanning: true,
     add: false,

@@ -12,7 +12,7 @@ import Confirm from "./notification/confirm";
 import { MdOutlineHistory } from "react-icons/md";
 import api from "../hooks/api";
 import { can } from "../hooks/permission";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { ExportEdtModal } from "./export/exportEdtModal";
 import PublishEdtModal from "./publish/publishEdtModal";
 import PublicationHistoryModal from "./publish/publicationHistoryModal";
@@ -154,12 +154,7 @@ const Planning = () => {
 
     // 0 = dimanche, 6 = samedi
     if (dayOfWeek === 0 || dayOfWeek === 6) {
-      Swal.fire({
-        title: "Week-end",
-        text: "L'ajout de cours est disponible uniquement du lundi au vendredi.",
-        icon: "info",
-        confirmButtonText: "Compris",
-      });
+      toast.info("Week-end", { description: "L'ajout de cours est disponible uniquement du lundi au vendredi." });
 
       return;
     }
@@ -417,24 +412,14 @@ const Planning = () => {
         loadSchedule();
         setShowForm(false);
 
-        Swal.fire({
-          title: "Succès",
-          text: "Programme ajouté avec succès !",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Programme ajouté avec succès !" });
       })
       .catch((err) => {
         const serverMessage = err.response?.data?.message;
 
-        Swal.fire({
-          title: "Avertissement",
-          text: `Impossible d'ajouter le cours :\n${
+        toast.warning("Avertissement", { description: `Impossible d'ajouter le cours :\n${
             serverMessage || "Erreur inconnue"
-          }`,
-          icon: "warning",
-          confirmButtonText: "OK",
-        });
+          }` });
       });
   };
 
@@ -462,25 +447,14 @@ const Planning = () => {
 
       await api.put(`/publication/${created.idPublication}/publish`);
 
-      Swal.fire({
-        title: "Publication réussie",
-        text: "L'emploi du temps de la semaine a été publié.",
-        icon: "success",
-        confirmButtonText: "OK",
-      });
+      toast.success("Publication réussie", { description: "L'emploi du temps de la semaine a été publié." });
 
       return created;
     } catch (err) {
       console.error("Erreur de publication :", err.response?.data || err);
 
-      Swal.fire({
-        title: "Échec de la publication",
-        text:
-          err.response?.data?.message ||
-          "Impossible de publier l'emploi du temps pour le moment.",
-        icon: "error",
-        confirmButtonText: "OK",
-      });
+      toast.error("Échec de la publication", { description: err.response?.data?.message ||
+          "Impossible de publier l'emploi du temps pour le moment." });
 
       return null;
     }
@@ -506,12 +480,7 @@ const Planning = () => {
     );
 
     if (pageCount === 0) {
-      Swal.fire({
-        title: "Aucun emploi du temps",
-        text: "Aucune séance ne correspond à la sélection pour cette semaine.",
-        icon: "info",
-        confirmButtonText: "OK",
-      });
+      toast.info("Aucun emploi du temps", { description: "Aucune séance ne correspond à la sélection pour cette semaine." });
     }
   };
 
@@ -538,12 +507,7 @@ const Planning = () => {
     if (dispoDuJour.length === 0) {
       setFilteredHoarire([]);
 
-      Swal.fire({
-        title: "Enseignant indisponible",
-        text: "Cet enseignant n'est pas disponible ce jour. Veuillez en choisir un autre !",
-        icon: "warning",
-        confirmButtonText: "OK",
-      });
+      toast.warning("Enseignant indisponible", { description: "Cet enseignant n'est pas disponible ce jour. Veuillez en choisir un autre !" });
 
       return;
     }
@@ -630,12 +594,7 @@ const Planning = () => {
             setFilteredMat([]);
             setFilteredHoarire([]);
 
-            Swal.fire({
-              title: "Enseignant indisponible",
-              text: "L'enseignant sélectionné n'est pas disponible à cette date. Veuillez en choisir un autre.",
-              icon: "warning",
-              confirmButtonText: "Compris",
-            });
+            toast.warning("Enseignant indisponible", { description: "L'enseignant sélectionné n'est pas disponible à cette date. Veuillez en choisir un autre." });
           } else {
             updateTeacherHours(formData.enseignantId, targetDate);
           }
@@ -664,12 +623,7 @@ const Planning = () => {
         selectedEns &&
         !isTeacherAvailable(selectedEns, targetDate)
       ) {
-        Swal.fire({
-          title: "Enseignant indisponible",
-          text: "Cet enseignant n'est pas disponible à la date sélectionnée. Veuillez en choisir un autre.",
-          icon: "warning",
-          confirmButtonText: "Compris",
-        });
+        toast.warning("Enseignant indisponible", { description: "Cet enseignant n'est pas disponible à la date sélectionnée. Veuillez en choisir un autre." });
 
         setFormData((prev) => ({
           ...prev,
@@ -764,12 +718,7 @@ const Planning = () => {
       .delete(`/edt/${deleteId}`)
       .then(() => {
         loadSchedule();
-        Swal.fire({
-          title: "Succès",
-          text: "Programme supprimé avec succès!",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Programme supprimé avec succès!" });
       })
       .catch((err) => {
         console.error("Erreur de suppression: ", err.message);
@@ -1172,12 +1121,7 @@ const Planning = () => {
                     </button>
                     <button
                       onClick={() => {
-                        Swal.fire({
-                          title: "Fonctionnalité indisponible",
-                          text: "La modification de l’emploi du temps sera disponible dans une prochaine mise à jour.",
-                          icon: "info",
-                          confirmButtonText: "OK",
-                        });
+                        toast.info("Fonctionnalité indisponible", { description: "La modification de l’emploi du temps sera disponible dans une prochaine mise à jour." });
                       }}
                       className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold shadow-sm transition-all"
                     >

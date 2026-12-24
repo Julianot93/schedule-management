@@ -19,12 +19,12 @@ public class ImAccessCodeService : IAccessCodeService
 
     public async Task<(AccessCodeDetailDto detail, string codePlain)> GenererCodeAsync(AccessCodeCreateDto dto)
     {
-        var mentionExiste = await _db.Mentions.AnyAsync(m => m.idMent == dto.mentionId && !m.IsDeleted);
-        if (!mentionExiste)
+        var mention = await _db.Mentions.AsNoTracking().FirstOrDefaultAsync(m => m.idMent == dto.mentionId && !m.IsDeleted);
+        if (mention == null)
             throw new InvalidOperationException("Mention introuvable.");
 
-        var niveauExiste = await _db.Niveaux.AnyAsync(n => n.idNiv == dto.niveauId && !n.IsDeleted);
-        if (!niveauExiste)
+        var niveau = await _db.Niveaux.AsNoTracking().FirstOrDefaultAsync(n => n.idNiv == dto.niveauId && !n.IsDeleted);
+        if (niveau == null)
             throw new InvalidOperationException("Niveau introuvable.");
 
         var codeActifExiste = await _db.CodesAccesEtudiants
@@ -50,6 +50,8 @@ public class ImAccessCodeService : IAccessCodeService
         await _db.SaveChangesAsync();
 
         var detail = MapToDetailDto(code);
+        detail.mentionNom = mention.nomMent;
+        detail.niveauIntitule = niveau.intitule;
         return (detail, codePlain);
     }
 
@@ -99,6 +101,16 @@ public class ImAccessCodeService : IAccessCodeService
         return true;
     }
 
+    public async Task<bool> SupprimerCodeAsync(string id)
+    {
+        var code = await _db.CodesAccesEtudiants.FirstOrDefaultAsync(c => c.id == id);
+        if (code == null) return false;
+
+        _db.CodesAccesEtudiants.Remove(code);
+        await _db.SaveChangesAsync();
+        return true;
+    }
+
     public async Task<bool> ReactiverCodeAsync(string id)
     {
         var code = await _db.CodesAccesEtudiants.FirstOrDefaultAsync(c => c.id == id);
@@ -120,7 +132,10 @@ public class ImAccessCodeService : IAccessCodeService
 
     public async Task<(AccessCodeDetailDto detail, string codePlain)> RenouvelerCodeAsync(string id, AccessCodeRenewRequest dto)
     {
-        var code = await _db.CodesAccesEtudiants.FirstOrDefaultAsync(c => c.id == id);
+        var code = await _db.CodesAccesEtudiants
+            .Include(c => c.mention)
+            .Include(c => c.niveau)
+            .FirstOrDefaultAsync(c => c.id == id);
         if (code == null) throw new InvalidOperationException("Code introuvable.");
 
         var nouveauCodePlain = AccessSessionService.GenerateRandomCode();

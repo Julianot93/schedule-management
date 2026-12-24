@@ -1,11 +1,13 @@
 using edt_api.dtos;
 using edt_api.services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace edt_api.controllers;
 
 [ApiController]
 [Route("api/niveau")]
+[Authorize]
 public class NiveauController: ControllerBase
 {
     private readonly INiveau _service;
@@ -27,6 +29,7 @@ public class NiveauController: ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<NiveauDto>> Create([FromBody] CreateNiveauDto dto)
     {
        
@@ -35,6 +38,7 @@ public class NiveauController: ControllerBase
     }
     
     [HttpPut("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Update(int id, UpdateNiveauDto dto)
     {
         var ok = await _service.updateAsync(id, dto);
@@ -42,6 +46,7 @@ public class NiveauController: ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Delete(int id)
     {
         var ok = await _service.deleteAsync(id);
@@ -49,10 +54,12 @@ public class NiveauController: ControllerBase
     }
 
     [HttpGet("deleted")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> GetDeleted()
         => Ok(await _service.getDeletedAsync());
 
     [HttpPut("restore/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Restore(int id)
     {
         var ok = await _service.restoreAsync(id);
@@ -60,6 +67,7 @@ public class NiveauController: ControllerBase
     }
 
     [HttpDelete("permanent/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> PermanentDelete(int id)
     {
         var ok = await _service.permanentDeleteAsync(id);

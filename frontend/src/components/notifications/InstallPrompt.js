@@ -1,10 +1,6 @@
 import { useState, useEffect } from "react";
 import { FiDownload, FiCheckCircle, FiXCircle, FiArrowRight } from "react-icons/fi";
 
-const swalTheme = {
-  backdrop: "rgba(25, 37, 108, 0.35)",
-  confirmButtonColor: "#19256c"
-};
 
 export default function InstallPrompt({ onInstall }) {
   const [showInstall, setShowInstall] = useState(false);

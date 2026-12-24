@@ -31,25 +31,39 @@ const teacherApi = {
     },
 
     create: async (data) => {
-      const response = await api.post("/disponibilite", data);
+      const response = await api.post("/disponibilite/teacher", data);
       return response.data;
     },
 
     update: async (id, data) => {
-      const response = await api.put(`/disponibilite/${id}`, data);
+      const response = await api.put(`/disponibilite/teacher/${id}`, data);
       return response.data;
     },
 
     delete: async (id) => {
-      await api.delete(`/disponibilite/${id}`);
+      await api.delete(`/disponibilite/teacher/${id}`);
     },
   },
 
   // Messages API
   messages: {
-    getMyMessages: async (filters = {}) => {
-      const params = { ...filters };
-      const response = await api.get("/messages/teacher", { params });
+    getMyMessages: async () => {
+      const response = await api.get("/messages/me");
+      return response.data;
+    },
+
+    getPeers: async () => {
+      const response = await api.get("/messages/peers");
+      return response.data;
+    },
+
+    sendMessage: async (destinataireId, texte, type = "general") => {
+      const response = await api.post("/messages", { destinataireId, texte, type });
+      return response.data;
+    },
+
+    markAsRead: async (id) => {
+      const response = await api.put(`/messages/${id}/read`);
       return response.data;
     },
 
@@ -70,30 +84,21 @@ const teacherApi = {
       });
       return response.data;
     },
-
-    reply: async (id, content) => {
-      const response = await api.post(`/messages/${id}/reply`, { contenu: content });
-      return response.data;
-    },
-
-    markAsRead: async (id) => {
-      await api.put(`/messages/${id}/read`);
-    },
   },
 
   // Cancellations API (using messages endpoints)
   cancellations: {
     getMyRequests: async () => {
-      const response = await api.get("/messages/teacher");
+      const response = await api.get("/messages/me");
       const cancellations = (response.data || []).filter(m => m.type === "cancellation");
       return cancellations.map(c => ({
-        idDemande: c.idMessage,
-        numEd: c.numEd || "",
-        motif: c.sujet,
-        dateDemande: c.dateCreation,
-        status: c.statusMes === "processed" ? "Approuvée" : c.statusMes === "replied" ? "Rejetée" : "En attente",
-        dateReponse: c.dateReponse,
-        raisonRejet: c.contenuReponse,
+        idDemande: c.idMes,
+        numEd: c.edtId || "",
+        motif: c.reason || c.texte,
+        dateDemande: c.dateMes,
+        status: c.statusMes === "processed" ? "Approuvée" : "En attente",
+        dateReponse: null,
+        raisonRejet: "",
         idEns: c.expediteurId || "",
       }));
     },
@@ -101,7 +106,7 @@ const teacherApi = {
     create: async (data) => {
       const msg = await teacherApi.messages.createCancellation(data);
       return {
-        idDemande: msg.idMessage,
+        idDemande: msg.idMes,
         numEd: data.numEd,
         motif: data.motif,
         dateDemande: data.dateDemande,
@@ -148,17 +153,18 @@ const teacherApi = {
   announcements: {
     getMyAnnouncements: async (filters = {}) => {
       const params = { ...filters };
-      const response = await api.get("/publication/published", { params });
+      const response = await api.get("/annonce/published", { params });
       return response.data;
     },
 
     getById: async (id) => {
-      const response = await api.get(`/publication/${id}`);
+      const response = await api.get(`/annonce/${id}`);
       return response.data;
     },
 
     markAsRead: async (id) => {
-      // Not implemented in backend for announcements
+      const response = await api.post(`/annonce/${id}/view`);
+      return response.data;
     },
   },
 };

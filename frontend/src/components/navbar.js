@@ -333,26 +333,6 @@ const Navbar = ({ isOpen, onClose }) => {
                     </li>
                   )}
 
-                  {can(role, "user") && (
-                    <li>
-                      <Link
-                        onClick={() =>
-                          menuClick("adminMessages", "/admin/messages")
-                        }
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
-                          active === "adminMessages"
-                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                            : "text-white/70 hover:bg-white/10 hover:text-white"
-                        }`}
-                      >
-                        <FiMail
-                          className={`w-5 h-5 ${active === "adminMessages" ? "text-white" : "text-white/70"}`}
-                        />
-                        Messagerie admin
-                      </Link>
-                    </li>
-                  )}
-
                   <li>
                     <button
                       onClick={() => setOpenSettings(!openSettings)}
@@ -401,6 +381,34 @@ const Navbar = ({ isOpen, onClose }) => {
                         </li>
                       </ul>
                     )}
+                  </li>
+                </ul>
+              </div>
+            )}
+
+            {/* Section Messagerie */}
+            {can(role, "messages") && (
+              <div>
+                <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+                  Messagerie
+                </h4>
+                <ul className="space-y-1">
+                  <li>
+                    <Link
+                      onClick={() =>
+                        menuClick("adminMessages", "/admin/messages")
+                      }
+                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                        active === "adminMessages"
+                          ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
+                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                      }`}
+                    >
+                      <FiMail
+                        className={`w-5 h-5 ${active === "adminMessages" ? "text-white" : "text-white/70"}`}
+                      />
+                      Messages
+                    </Link>
                   </li>
                 </ul>
               </div>

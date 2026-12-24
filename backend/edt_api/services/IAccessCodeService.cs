@@ -9,6 +9,7 @@ public interface IAccessCodeService
     Task<IEnumerable<AccessCodeListDto>> ListerCodesAsync();
     Task<AccessCodeDetailDto?> ObtenirCodeAsync(string id);
     Task<bool> DesactiverCodeAsync(string id);
+    Task<bool> SupprimerCodeAsync(string id);
     Task<bool> ReactiverCodeAsync(string id);
     Task<(AccessCodeDetailDto detail, string codePlain)> RenouvelerCodeAsync(string id, AccessCodeRenewRequest dto);
     Task<AccessCodeValidateResponse> ValiderCodeAsync(int mentionId, int niveauId, string accessCode);

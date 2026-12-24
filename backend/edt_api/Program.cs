@@ -1,6 +1,7 @@
 using System.Security.Claims;
 using System.Text;
 using edt_api.config;
+using edt_api.Hubs;
 using edt_api.seed;
 using edt_api.services;
 using edt_api.worker;
@@ -69,6 +70,12 @@ builder.Services.AddAuthentication(options =>
                 if (context.Request.Cookies.ContainsKey("jwt"))
                 {
                     context.Token = context.Request.Cookies["jwt"];
+                    return Task.CompletedTask;
+                }
+
+                if (!string.IsNullOrEmpty(context.Request.Query["access_token"]))
+                {
+                    context.Token = context.Request.Query["access_token"];
                 }
 
                 return Task.CompletedTask;
@@ -90,7 +97,17 @@ builder.Services.AddAuthorization(options =>
                 var role = context.User.FindFirst(c => c.Type == ClaimTypes.Role || c.Type == "role")?.Value;
                 return role == "Admin" || role == "Responsable" || role == "Responsable_planning";
             }));
+
+        options.AddPolicy("TeacherOnly", policy =>
+            policy.RequireAssertion(context =>
+            {
+                if (!context.User.HasClaim(c => c.Type == ClaimTypes.Role || c.Type == "role")) return false;
+                var role = context.User.FindFirst(c => c.Type == ClaimTypes.Role || c.Type == "role")?.Value;
+                return role == "Enseignant";
+            }));
     });
+
+builder.Services.AddSignalR();
 
 builder.Services.AddScoped<IAuditLog, ImAuditLog>();
 builder.Services.AddMemoryCache();
@@ -117,6 +134,7 @@ builder.Services.AddScoped<IDisponibilite, ImDisponibilite>();
 builder.Services.AddScoped<IEdt, ImEdt>();
 builder.Services.AddScoped<IMessage, ImMessage>();
 builder.Services.AddScoped<IPublication, ImPublication>();
+builder.Services.AddScoped<IAnnonce, ImAnnonce>();
 builder.Services.AddScoped<IAnnee, ImAnnee>();
 builder.Services.AddScoped<INotification, ImNotification>();
 builder.Services.AddScoped<IPushSubscription, ImPushSubscription>();
@@ -130,6 +148,9 @@ builder.Services.Configure<AccessCodeOptions>(builder.Configuration.GetSection("
 builder.Services.AddControllers(options =>
 {
     options.Filters.Add<edt_api.filters.AuditActionFilter>();
+}).AddJsonOptions(options =>
+{
+    options.JsonSerializerOptions.Converters.Add(new edt_api.config.TimeOnlyJsonConverter());
 });
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddHostedService<EdtStatusWorker>();
@@ -148,6 +169,7 @@ app.UseHttpMetrics();
 app.UseCors("AllowFrontend");
 app.UseAuthentication();
 app.UseAuthorization();
+app.MapHub<MessageHub>("/hubs/messages");
 app.MapControllers();
 app.MapMetrics();
 app.Run();

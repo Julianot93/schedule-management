@@ -16,7 +16,7 @@ import AlertInfo from "./notification/alert";
 import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
 import { can } from "../hooks/permission";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 const emptyForm = {
   id: "",
@@ -40,12 +40,7 @@ const Subject = () => {
       .then((res) => setMatieres(res.data))
       .catch((err) => {
         console.error("Erreur de chargement:", err);
-        Swal.fire({
-          title: "Erreur",
-          text: "Une erreur est survenue lors du chargement des matières.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: "Une erreur est survenue lors du chargement des matières." });
       })
       .finally(() => {
         setTimeout(() => {
@@ -160,24 +155,13 @@ const Subject = () => {
       .then(() => {
         loadSubject();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données enregistrées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données enregistrées avec succès." });
         setShowModal(false);
       })
       .catch((error) => {
         console.error("Erreur d'envoi des données: ", error.message);
-        Swal.fire({
-          title: "Erreur",
-          text:
-            error?.response?.data ||
-            "Une erreur est survenue lors de l'enregistrement.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: error?.response?.data ||
+            "Une erreur est survenue lors de l'enregistrement." });
       });
   };
 
@@ -189,12 +173,7 @@ const Subject = () => {
       .then(() => {
         loadSubject();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données modifiées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données modifiées avec succès." });
       })
       .catch((err) => console.error("Erreur d'envoi:", err.message));
     setShowModalEdit(false);
@@ -223,12 +202,7 @@ const Subject = () => {
       .delete(`/matiere/${deleteId}`)
       .then(() => {
         loadSubject();
-        Swal.fire({
-          title: "Succès",
-          text: "Données supprimées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données supprimées avec succès." });
       })
       .catch((err) => console.error("Erreur: ", err.message))
       .finally(() => {

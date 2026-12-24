@@ -14,12 +14,9 @@ import {
 } from "react-icons/fi";
 import api from "../hooks/api";
 import UserForm from "./forms/user-form";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
+import { useConfirm } from "./common/ConfirmDialog";
 
-const swalTheme = {
-  backdrop: "rgba(25, 37, 108, 0.35)",
-  confirmButtonColor: "#19256c",
-};
 
 const emptyUserForm = {
   id: "",
@@ -39,6 +36,7 @@ const Users = () => {
   const [isEdit, setIsEdit] = useState(false);
   const [enseignants, setEnseignants] = useState([]);
   const [actionLoadingId, setActionLoadingId] = useState(null);
+  const confirm = useConfirm();
 
   const loadTeacher = () => {
     api
@@ -89,25 +87,13 @@ const Users = () => {
       .then(() => {
         setShowModal(false);
         setUserdata(emptyUserForm);
-        Swal.fire({
-          ...swalTheme,
-          title: "Succès",
-          text: "Utilisateur créé avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Utilisateur créé avec succès." });
         fetchUsers();
         loadTeacher();
       })
       .catch((err) => {
         console.error("Erreur lors de la création de l'utilisateur:", err);
-        Swal.fire({
-          ...swalTheme,
-          title: "Erreur",
-          text: "Une erreur est survenue lors de la création de l'utilisateur.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: "Une erreur est survenue lors de la création de l'utilisateur." });
       });
   };
 
@@ -126,73 +112,48 @@ const Users = () => {
               : item,
           ),
         );
-        Swal.fire({
-          ...swalTheme,
-          title: nextActive ? "Compte activé" : "Compte désactivé",
-          text: nextActive
+        toast.success(nextActive ? "Compte activé" : "Compte désactivé", { description: nextActive
             ? "Le compte utilisateur a été activé."
-            : "Le compte utilisateur a été désactivé.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+            : "Le compte utilisateur a été désactivé." });
       })
       .catch((err) => {
         console.error("Erreur lors du changement de statut:", err);
-        Swal.fire({
-          ...swalTheme,
-          title: "Erreur",
-          text: "Impossible de modifier le statut du compte.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: "Impossible de modifier le statut du compte." });
       })
       .finally(() => setActionLoadingId(null));
   };
 
   // Supprime un compte utilisateur (soft delete)
-  const handleDelete = (u) => {
+  const handleDelete = async (u) => {
     const isTeacher = (u.role || "").toLowerCase().includes("enseignant");
-    Swal.fire({
-      backdrop: swalTheme.backdrop,
+    const confirmed = await confirm({
       title: "Supprimer le compte",
-      text: `Voulez-vous supprimer le compte de ${
+      message: `Voulez-vous supprimer le compte de ${
         `${u.prenom || ""} ${u.nom || ""}`.trim() ||
         u.email ||
         "cet utilisateur"
       } ?`,
-      icon: "warning",
-      showCancelButton: true,
-      confirmButtonColor: "#e11d48",
-      cancelButtonColor: "#64748b",
-      confirmButtonText: "Supprimer",
-      cancelButtonText: "Annuler",
-    }).then((result) => {
-      if (!result.isConfirmed) return;
-      setActionLoadingId(u.id);
-      api
-        .delete(isTeacher ? `user/teacher/${u.id}` : `user/${u.id}`)
-        .then(() => {
-          setUsersList((prev) => prev.filter((item) => item.id !== u.id));
-          Swal.fire({
-            ...swalTheme,
-            title: "Compte supprimé",
-            text: "Le compte utilisateur a été supprimé.",
-            icon: "success",
-            confirmButtonText: "OK",
-          });
-        })
-        .catch((err) => {
-          console.error("Erreur lors de la suppression du compte:", err);
-          Swal.fire({
-            ...swalTheme,
-            title: "Erreur",
-            text: "Impossible de supprimer le compte.",
-            icon: "error",
-            confirmButtonText: "OK",
-          });
-        })
-        .finally(() => setActionLoadingId(null));
+      confirmText: "Supprimer",
+      cancelText: "Annuler",
+      variant: "danger",
     });
+    if (!confirmed) return;
+
+    setActionLoadingId(u.id);
+    try {
+      await api.delete(isTeacher ? `user/teacher/${u.id}` : `user/${u.id}`);
+      setUsersList((prev) => prev.filter((item) => item.id !== u.id));
+      toast.success("Compte supprimé", {
+        description: "Le compte utilisateur a été supprimé.",
+      });
+    } catch (err) {
+      console.error("Erreur lors de la suppression du compte:", err);
+      toast.error("Erreur", {
+        description: "Impossible de supprimer le compte.",
+      });
+    } finally {
+      setActionLoadingId(null);
+    }
   };
 
   // Filtrage dynamique des utilisateurs selon la recherche

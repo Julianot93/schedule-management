@@ -20,9 +20,11 @@ import {
   ArrowRight,
 } from "lucide-react";
 import teacherApi from "../../hooks/teacherApi";
+import { useConfirm } from "../../components/common/ConfirmDialog";
 import { formatDateTime, truncate } from "../../utils/dateUtils";
 
 export default function Notifications() {
+  const confirm = useConfirm();
   const [notifications, setNotifications] = useState([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState("");
@@ -81,7 +83,14 @@ export default function Notifications() {
   };
 
   const deleteNotification = async (id) => {
-    if (!window.confirm("Supprimer cette notification ?")) return;
+    const ok = await confirm({
+      title: "Supprimer la notification ?",
+      message: "Cette notification sera définitivement supprimée.",
+      confirmText: "Supprimer",
+      cancelText: "Annuler",
+      variant: "danger",
+    });
+    if (!ok) return;
     try {
       await teacherApi.notifications.delete(id);
       setNotifications((prev) => prev.filter((n) => n.idNotification !== id));
@@ -109,34 +118,34 @@ export default function Notifications() {
   const getNotificationColor = (type) => {
     switch (type) {
       case "annonce":
-        return "bg-blue-100 text-blue-600";
+        return "bg-ift-background text-ift-primary";
       case "annulation":
         return "bg-amber-100 text-amber-600";
       case "message":
-        return "bg-purple-100 text-purple-600";
+        return "bg-ift-background text-ift-primary";
       case "rappel":
         return "bg-emerald-100 text-emerald-600";
       case "systeme":
-        return "bg-slate-100 text-slate-600";
+        return "bg-ift-background text-ift-muted";
       default:
-        return "bg-slate-100 text-slate-600";
+        return "bg-ift-background text-ift-muted";
     }
   };
 
   const getNotificationBadgeColor = (type) => {
     switch (type) {
       case "annonce":
-        return "bg-blue-100 text-blue-700";
+        return "bg-ift-background text-ift-primary";
       case "annulation":
         return "bg-amber-100 text-amber-700";
       case "message":
-        return "bg-purple-100 text-purple-700";
+        return "bg-ift-background text-ift-primary";
       case "rappel":
         return "bg-emerald-100 text-emerald-700";
       case "systeme":
-        return "bg-slate-100 text-slate-700";
+        return "bg-ift-background text-ift-text";
       default:
-        return "bg-slate-100 text-slate-700";
+        return "bg-ift-background text-ift-text";
     }
   };
 
@@ -175,15 +184,27 @@ export default function Notifications() {
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900">Notifications</h1>
-          <p className="text-slate-500 mt-1">
-            Suivez vos alertes et communications importantes
-          </p>
+    <div className="space-y-6 font-sans">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-ift-white p-6 rounded-2xl shadow-xs border-b-2 border-ift-primary">
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-ift-primary text-ift-white flex items-center justify-center shrink-0 shadow-xs">
+            <Bell className="w-5 h-5" />
+          </div>
+          <div>
+            <div className="flex flex-wrap items-center gap-2.5">
+              <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-ift-text">Notifications</h2>
+              {unreadCount > 0 && (
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-semibold bg-ift-background text-ift-primary border border-ift-border">
+                  {unreadCount} non lue{unreadCount > 1 ? "s" : ""}
+                </span>
+              )}
+            </div>
+            <p className="text-sm text-ift-muted mt-1">
+              Suivez vos alertes et communications importantes
+            </p>
+          </div>
         </div>
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-3 shrink-0">
           {unreadCount > 0 && (
             <button onClick={markAllAsRead} className="btn-secondary text-sm">
               <Check className="w-4 h-4 mr-1" />
@@ -196,7 +217,7 @@ export default function Notifications() {
       <div className="card p-4">
         <div className="flex flex-wrap items-center gap-4">
           <div className="relative flex-1 min-w-[200px]">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-ift-muted" />
             <input
               type="text"
               placeholder="Rechercher dans les notifications..."
@@ -221,39 +242,39 @@ export default function Notifications() {
 
       <div className="card">
         {isLoading ? (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-ift-border">
             {[1, 2, 3, 4, 5].map((i) => (
               <div key={i} className="p-4 animate-pulse">
                 <div className="flex gap-3">
-                  <div className="w-10 h-10 bg-slate-200 rounded-full" />
+                  <div className="w-10 h-10 bg-ift-border rounded-full" />
                   <div className="flex-1 space-y-2">
-                    <div className="h-4 bg-slate-200 rounded w-1/3" />
-                    <div className="h-3 bg-slate-200 rounded w-2/3" />
-                    <div className="h-3 bg-slate-200 rounded w-1/2" />
+                    <div className="h-4 bg-ift-border rounded w-1/3" />
+                    <div className="h-3 bg-ift-border rounded w-2/3" />
+                    <div className="h-3 bg-ift-border rounded w-1/2" />
                   </div>
                 </div>
               </div>
             ))}
           </div>
         ) : error ? (
-          <div className="p-8 text-center text-slate-500">
-            <AlertCircle className="w-12 h-12 text-slate-300 mx-auto mb-3" />
+          <div className="p-8 text-center text-ift-muted">
+            <AlertCircle className="w-12 h-12 text-ift-muted mx-auto mb-3" />
             <p>{error}</p>
           </div>
         ) : notifications.length === 0 ? (
           <div className="p-12 text-center">
-            <Bell className="w-16 h-16 text-slate-300 mx-auto mb-4" />
-            <h3 className="text-lg font-medium text-slate-900 mb-2">Aucune notification</h3>
-            <p className="text-slate-500">Vous n'avez aucune notification pour le moment.</p>
+            <Bell className="w-16 h-16 text-ift-muted mx-auto mb-4" />
+            <h3 className="text-lg font-medium text-ift-text mb-2">Aucune notification</h3>
+            <p className="text-ift-muted">Vous n'avez aucune notification pour le moment.</p>
           </div>
         ) : (
-          <div className="divide-y divide-slate-100">
+          <div className="divide-y divide-ift-border">
             {notifications.map((notification) => (
               <button
                 key={notification.idNotification}
                 onClick={() => openDetail(notification)}
-                className={`w-full p-4 text-left hover:bg-slate-50 transition-colors flex flex-col md:flex-row md:items-start gap-4 ${
-                  !notification.estLu ? "bg-blue-50" : ""
+                className={`w-full p-4 text-left hover:bg-ift-background transition-colors flex flex-col md:flex-row md:items-start gap-4 ${
+                  !notification.estLu ? "bg-ift-background" : ""
                 }`}
               >
                 <div className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getNotificationColor(notification.type)}`}>
@@ -262,10 +283,10 @@ export default function Notifications() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-start justify-between gap-4">
                     <div>
-                      <h3 className={`font-semibold ${!notification.estLu ? "text-slate-900" : "text-slate-700"}`}>
+                      <h3 className={`font-semibold ${!notification.estLu ? "text-ift-text" : "text-ift-text"}`}>
                         {notification.titre}
                       </h3>
-                      <div className="flex items-center gap-3 mt-1 text-sm text-slate-500">
+                      <div className="flex items-center gap-3 mt-1 text-sm text-ift-muted">
                         <span className={`${getNotificationBadgeColor(notification.type)} px-2 py-0.5 rounded-full text-xs font-medium`}>
                           {getNotificationTypeLabel(notification.type)}
                         </span>
@@ -273,20 +294,20 @@ export default function Notifications() {
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
-                      {!notification.estLu && <span className="w-2 h-2 rounded-full bg-primary-500" />}
+                      {!notification.estLu && <span className="w-2 h-2 rounded-full bg-ift-primary" />}
                       <button
                         onClick={(e) => {
                           e.stopPropagation();
                           deleteNotification(notification.idNotification);
                         }}
-                        className="p-1.5 rounded text-slate-400 hover:text-red-600 hover:bg-red-50 transition-colors"
+                        className="p-1.5 rounded-lg text-ift-muted hover:text-rose-600 hover:bg-rose-50 transition-colors"
                         title="Supprimer"
                       >
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
                   </div>
-                  <p className="text-slate-600 mt-2 line-clamp-2">{truncate(notification.contenu, 200)}</p>
+                  <p className="text-ift-muted mt-2 line-clamp-2">{truncate(notification.contenu, 200)}</p>
                 </div>
               </button>
             ))}
@@ -294,8 +315,8 @@ export default function Notifications() {
         )}
 
         {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-200 flex items-center justify-between">
-            <p className="text-sm text-slate-500">Page {filters.page} sur {totalPages}</p>
+          <div className="p-4 border-t border-ift-border flex items-center justify-between">
+            <p className="text-sm text-ift-muted">Page {filters.page} sur {totalPages}</p>
             <div className="flex gap-2">
               <button
                 onClick={() => setFilters((prev) => ({ ...prev, page: prev.page - 1 }))}
@@ -317,15 +338,15 @@ export default function Notifications() {
       </div>
 
       {showDetail && selectedNotification && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="bg-white rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
-            <div className="p-6 border-b border-slate-200 flex items-center justify-between">
-              <h2 className="text-xl font-semibold text-slate-900">Notification</h2>
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/40 backdrop-blur-xs p-4 overflow-y-auto font-sans">
+          <div className="bg-ift-white border border-ift-border rounded-2xl shadow-xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
+            <div className="p-6 border-b border-ift-border flex items-center justify-between">
+              <h2 className="text-xl font-bold text-ift-text">Notification</h2>
               <button
                 onClick={() => setShowDetail(false)}
-                className="p-2 text-slate-400 hover:text-slate-600 rounded-lg hover:bg-slate-100"
+                className="w-8 h-8 rounded-full bg-ift-background flex items-center justify-center text-ift-muted hover:bg-ift-border transition-colors shrink-0 cursor-pointer"
               >
-                <X className="w-5 h-5" />
+                <X className="w-4 h-4" />
               </button>
             </div>
             <div className="p-6 space-y-4">
@@ -334,8 +355,8 @@ export default function Notifications() {
                   {getNotificationIcon(selectedNotification.type)}
                 </div>
                 <div>
-                  <h3 className="text-lg font-semibold text-slate-900">{selectedNotification.titre}</h3>
-                  <div className="flex items-center gap-2 mt-1 text-sm text-slate-500">
+                  <h3 className="text-lg font-semibold text-ift-text">{selectedNotification.titre}</h3>
+                  <div className="flex items-center gap-2 mt-1 text-sm text-ift-muted">
                     <span className={`${getNotificationBadgeColor(selectedNotification.type)} px-2 py-0.5 rounded-full text-xs font-medium`}>
                       {getNotificationTypeLabel(selectedNotification.type)}
                     </span>
@@ -343,16 +364,16 @@ export default function Notifications() {
                   </div>
                 </div>
               </div>
-              <div className="pt-4 border-t border-slate-200">
-                <p className="text-slate-700 whitespace-pre-wrap">{selectedNotification.contenu}</p>
+              <div className="pt-4 border-t border-ift-border">
+                <p className="text-ift-text whitespace-pre-wrap">{selectedNotification.contenu}</p>
               </div>
               {selectedNotification.lienAction && (
-                <div className="pt-4 border-t border-slate-200">
+                <div className="pt-4 border-t border-ift-border">
                   <a
                     href={selectedNotification.lienAction}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="inline-flex items-center gap-2 text-primary-600 hover:text-primary-700 font-medium"
+                    className="inline-flex items-center gap-2 text-ift-primary hover:underline font-medium"
                   >
                     <ArrowRight className="w-4 h-4" />
                     Voir l'action liée

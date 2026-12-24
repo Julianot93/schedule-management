@@ -1,3 +1,6 @@
+def apiBuilt = false
+def frontBuilt = false
+
 pipeline {
     agent any
 
@@ -7,14 +10,21 @@ pipeline {
 
     environment {
         DOCKER_HUB_CREDS = 'docker-hub-creds'
+        GITOPS_REPO_URL  = 'https://github.com/julianot93/schedconnect-gitops.git'
+        GITOPS_BRANCH    = 'main'
+        GITOPS_CREDS_ID  = 'github-gitops-token'
     }
 
     stages {
 
-        stage('Check Docker & Kubernetes') {
+        stage('Check Docker & Git') {
             steps {
-                sh 'docker version'
-                sh 'kubectl version --client'
+                sh '''#!/bin/bash
+                set -euo pipefail
+                docker version
+                git --version
+                python3 --version
+                '''
             }
         }
 
@@ -29,21 +39,22 @@ pipeline {
                         usernameVariable: 'DOCKER_USERNAME',
                         passwordVariable: 'DOCKER_PASSWORD'
                     )]) {
+                        sh '''#!/bin/bash
+                        set +x
+                        set -euo pipefail
+                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
 
-                        sh '''
-                        echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
+                        VERSION="${BUILD_NUMBER}"
+                        docker build -t "${DOCKER_USERNAME}/schedconnect-api:${VERSION}" .
+                        docker tag "${DOCKER_USERNAME}/schedconnect-api:${VERSION}" "${DOCKER_USERNAME}/schedconnect-api:latest"
 
-                        VERSION=${BUILD_NUMBER}
-
-                        docker build -t $DOCKER_USERNAME/schedconnect-api:$VERSION .
-                        docker tag $DOCKER_USERNAME/schedconnect-api:$VERSION $DOCKER_USERNAME/schedconnect-api:latest
-
-                        docker push $DOCKER_USERNAME/schedconnect-api:$VERSION
-                        docker push $DOCKER_USERNAME/schedconnect-api:latest
+                        docker push "${DOCKER_USERNAME}/schedconnect-api:${VERSION}"
+                        docker push "${DOCKER_USERNAME}/schedconnect-api:latest"
                         '''
                     }
                 }
             }
+            script { apiBuilt = true }
         }
 
         stage('Build & Push Frontend') {
@@ -57,51 +68,97 @@ pipeline {
                         usernameVariable: 'DOCKER_USERNAME',
                         passwordVariable: 'DOCKER_PASSWORD'
                     )]) {
+                        sh '''#!/bin/bash
+                        set +x
+                        set -euo pipefail
+                        echo "$DOCKER_PASSWORD" | docker login -u "$DOCKER_USERNAME" --password-stdin
 
-                        sh '''
-                        echo $DOCKER_PASSWORD | docker login -u $DOCKER_USERNAME --password-stdin
+                        VERSION="${BUILD_NUMBER}"
+                        docker build -t "${DOCKER_USERNAME}/schedconnect-front:${VERSION}" .
+                        docker tag "${DOCKER_USERNAME}/schedconnect-front:${VERSION}" "${DOCKER_USERNAME}/schedconnect-front:latest"
 
-                        VERSION=${BUILD_NUMBER}
+                        docker push "${DOCKER_USERNAME}/schedconnect-front:${VERSION}"
+                        docker push "${DOCKER_USERNAME}/schedconnect-front:latest"
+                        '''
+                    }
+                }
+            }
+            script { frontBuilt = true }
+        }
 
-                        docker build -t $DOCKER_USERNAME/schedconnect-front:$VERSION .
-                        docker tag $DOCKER_USERNAME/schedconnect-front:$VERSION $DOCKER_USERNAME/schedconnect-front:latest
+        stage('GitOps Update Manifests') {
+            when {
+                expression { return apiBuilt || frontBuilt }
+            }
+            steps {
+                withCredentials([string(credentialsId: "${GITOPS_CREDS_ID}", variable: 'GIT_TOKEN')]) {
+                    withEnv([
+                        "API_BUILT=${apiBuilt}",
+                        "FRONT_BUILT=${frontBuilt}"
+                    ]) {
+                        sh '''#!/bin/bash
+                        set +x
+                        set -euo pipefail
 
-                        docker push $DOCKER_USERNAME/schedconnect-front:$VERSION
-                        docker push $DOCKER_USERNAME/schedconnect-front:latest
+                        WORKDIR="${WORKSPACE}/_gitops_tmp"
+                        rm -rf "$WORKDIR"
+
+                        git clone --depth 1 --branch "${GITOPS_BRANCH}" \
+                            "https://x-access-token:${GIT_TOKEN}@github.com/julianot93/schedconnect-gitops.git" \
+                            "$WORKDIR"
+
+                        cd "$WORKDIR"
+                        git config user.name "Jenkins CI"
+                        git config user.email "jenkins@schedconnect.local"
+
+                        python3 - << 'PY'
+                        import os, re, sys
+                        from pathlib import Path
+
+                        user = os.environ["DOCKER_HUB_USER"]
+                        ver = os.environ["BUILD_NUMBER"]
+
+                        def bump(rel_path: str, image_name: str, enabled: bool):
+                            if not enabled:
+                                return
+                            p = Path(rel_path)
+                            if not p.exists():
+                                print(f"WARN: {rel_path} introuvable", file=sys.stderr)
+                                return
+                            txt = p.read_text()
+                            new_txt, n = re.subn(
+                                rf"(image:\s*{re.escape(user)}/{re.escape(image_name)}:)[^\s]+",
+                                rf"\\g<1>{ver}",
+                                txt,
+                            )
+                            if n == 0:
+                                raise SystemExit(f"Champ image {user}/{image_name} introuvable dans {rel_path}")
+                            p.write_text(new_txt)
+                            print(f"UPDATED {rel_path} -> {ver}")
+
+                        bump("apps/schedconnect/rollout-api.yml", "schedconnect-api", os.environ["API_BUILT"] == "true")
+                        bump("apps/schedconnect/rollout-front.yml", "schedconnect-front", os.environ["FRONT_BUILT"] == "true")
+                        PY
+
+                        git add apps/schedconnect/
+                        if ! git diff --cached --quiet; then
+                            git commit -m "ci(schedconnect): bump image tags to ${BUILD_NUMBER} [skip ci]"
+                            git push origin "${GITOPS_BRANCH}"
+                        else
+                            echo "Aucun changement de manifeste GitOps a pousser."
+                        fi
                         '''
                     }
                 }
             }
         }
+    }
 
-        stage('Deploy Backend to Minikube') {
-            when {
-                changeset "backend/**"
-            }
-            steps {
-                withEnv(['KUBECONFIG=/var/lib/jenkins/.kube/config']) {
-                    sh '''
-                    kubectl apply -f k8s/backend.yaml
-                    kubectl rollout restart deployment/schedconnect-api
-                    kubectl rollout status deployment/schedconnect-api
-                    '''
-                }
-            }
-        }
-
-        stage('Deploy Frontend to Minikube') {
-            when {
-                changeset "frontend/**"
-            }
-            steps {
-                withEnv(['KUBECONFIG=/var/lib/jenkins/.kube/config']) {
-                    sh '''
-                    kubectl apply -f k8s/frontend.yaml
-                    kubectl rollout restart deployment/schedconnect-front
-                    kubectl rollout status deployment/schedconnect-front
-                    '''
-                }
-            }
+    post {
+        always {
+            sh '''#!/bin/bash
+            rm -rf "${WORKSPACE}/_gitops_tmp"
+            '''
         }
     }
 }

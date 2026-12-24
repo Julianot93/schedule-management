@@ -4,7 +4,7 @@ export type CourseType = 'CM' | 'TD' | 'TP' | 'Examen';
 
 export type SessionStatus = 'Confirmé' | 'Salle modifiée' | 'Rattrapage' | 'Évaluation';
 
-export type DayKey = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi';
+export type DayKey = 'Lundi' | 'Mardi' | 'Mercredi' | 'Jeudi' | 'Vendredi' | 'Samedi' | 'Dimanche';
 
 export type AnnouncementCategory =
   | 'Pédagogie'
@@ -182,6 +182,12 @@ export interface PortalData extends PublicInstitutionPayload {
   weeks: WeekEdition[];
   sessions: CourseSession[];
   announcements: Announcement[];
+  access?: {
+    mentionId?: string;
+    niveauId?: string;
+    mentionNom?: string;
+    niveauIntitule?: string;
+  };
 }
 
 export interface AuthStatusResponse {

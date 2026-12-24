@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
-import { FiChevronDown, FiLogOut, FiMenu } from "react-icons/fi";
+import { FiChevronDown, FiLogOut, FiMenu, FiMessageSquare } from "react-icons/fi";
 import NotificationBell from "./notifications/NotificationBell";
 import { useAuth } from "../context/AuthContext";
+import { useMessageNotification } from "../context/MessageNotificationContext";
 
 const LogoutLoadingModal = ({ isOpen }) => {
   if (!isOpen) return null;
@@ -33,6 +34,7 @@ const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
   const [isLoginOut, setIsLoginOut] = useState(false);
   const [showNotifications, setShowNotifications] = useState(false);
   const { logout } = useAuth(); // Use the logout function from AuthContext
+  const { unreadCount, markNotificationSeen } = useMessageNotification();
 
   useEffect(() => {
     api
@@ -131,6 +133,23 @@ const TopBar = ({ setIsAuthenticated, onToggleSidebar }) => {
         {/* Partie Droite : Notifications & Profil Utilisateur */}
         <div className="flex items-center space-x-3 sm:space-x-4 relative ml-auto">
           <NotificationBell />
+
+          {/* Nouveau message : bulle de notification + toast */}
+          <button
+            onClick={() => {
+              markNotificationSeen();
+              window.location.href = role === "teacher" ? "/teacher/messages" : "/admin/messages";
+            }}
+            className="p-2.5 rounded-xl text-ift-primary hover:bg-ift-background transition-colors relative focus:outline-none cursor-pointer"
+            aria-label="Messages"
+          >
+            <FiMessageSquare className="w-5 h-5" />
+            {unreadCount > 0 && (
+              <span className="absolute top-1 right-1 w-2.5 h-2.5 bg-rose-600 rounded-full ring-2 ring-ift-background">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </button>
 
           {/* Profil utilisateur & Menu déroulant */}
           <div className="relative">

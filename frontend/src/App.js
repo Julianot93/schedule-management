@@ -36,6 +36,8 @@ import Audit from "./components/audit";
 import Corbeille from "./components/corbeille";
 import TestPublishModal from "./components/publish/testPublishModal";
 import { AuthProvider, useAuth } from "./context/AuthContext";
+import { MessageNotificationProvider } from "./context/MessageNotificationContext";
+import { ConfirmDialogProvider } from "./components/common/ConfirmDialog";
 import { TeacherLayout } from "./components/teacher/TeacherLayout";
 import TeacherDashboard from "./pages/teacher/Dashboard";
 import TeacherSchedule from "./pages/teacher/Schedule";
@@ -127,7 +129,8 @@ function AppContent() {
         theme="light"
       />
 
-      <Routes>
+      <ConfirmDialogProvider>
+        <Routes>
         {/* Routes publiques */}
         <Route
           path="/login"
@@ -218,7 +221,8 @@ function AppContent() {
 
         <Route path="/" element={<Navigate to="/dashboard" replace />} />
         <Route path="*" element={<Navigate to="/login" replace />} />
-      </Routes>
+        </Routes>
+      </ConfirmDialogProvider>
     </>
   );
 }
@@ -227,9 +231,11 @@ function App() {
   return (
     <Router>
       <AuthProvider>
-        <div className="App min-h-screen bg-slate-50 text-slate-800 antialiased">
-          <AppContent />
-        </div>
+        <MessageNotificationProvider>
+          <div className="App min-h-screen bg-slate-50 text-slate-800 antialiased">
+            <AppContent />
+          </div>
+        </MessageNotificationProvider>
       </AuthProvider>
     </Router>
   );

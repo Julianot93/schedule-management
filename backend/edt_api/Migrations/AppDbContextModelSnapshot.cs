@@ -94,6 +94,107 @@ namespace edt_api.Migrations
                     b.ToTable("AnneeScolaires");
                 });
 
+            modelBuilder.Entity("edt_api.models.Annonce", b =>
+                {
+                    b.Property<string>("idAnnonce")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime?>("DeletedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsDeleted")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("auteur")
+                        .IsRequired()
+                        .HasColumnType("varchar(100)");
+
+                    b.Property<string>("categorie")
+                        .IsRequired()
+                        .HasColumnType("varchar(50)");
+
+                    b.Property<string>("contenu")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime>("created_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("dateExpiration")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<DateTime?>("datePublication")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("edtIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("epinglee")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("mentionIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("niveauIds")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("pdfPath")
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<string>("priorite")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("resume")
+                        .IsRequired()
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("status")
+                        .IsRequired()
+                        .HasColumnType("varchar(20)");
+
+                    b.Property<string>("titre")
+                        .IsRequired()
+                        .HasColumnType("varchar(255)");
+
+                    b.Property<DateTime?>("updated_at")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<int>("vues")
+                        .HasColumnType("int");
+
+                    b.HasKey("idAnnonce");
+
+                    b.ToTable("Annonces");
+                });
+
+            modelBuilder.Entity("edt_api.models.AnnonceLecture", b =>
+                {
+                    b.Property<string>("id")
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<DateTime>("DateLecture")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("IdAnnonce")
+                        .IsRequired()
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("UtilisateurId")
+                        .IsRequired()
+                        .HasColumnType("varchar(36)");
+
+                    b.HasKey("id");
+
+                    b.HasIndex("IdAnnonce", "UtilisateurId")
+                        .IsUnique();
+
+                    b.ToTable("AnnounceLectures");
+                });
+
             modelBuilder.Entity("edt_api.models.AuditLog", b =>
                 {
                     b.Property<string>("id")
@@ -472,18 +573,22 @@ namespace edt_api.Migrations
                     b.Property<DateTime>("dateMes")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("destinataireId")
+                        .HasColumnType("varchar(36)");
+
                     b.Property<string>("edtId")
                         .HasColumnType("varchar(36)");
 
                     b.Property<string>("enseignantId")
-                        .IsRequired()
+                        .HasColumnType("varchar(36)");
+
+                    b.Property<string>("expediteurId")
                         .HasColumnType("varchar(36)");
 
                     b.Property<string>("reason")
                         .HasColumnType("varchar(500)");
 
                     b.Property<string>("responsableId")
-                        .IsRequired()
                         .HasColumnType("varchar(36)");
 
                     b.Property<string>("statusMes")
@@ -872,6 +977,17 @@ namespace edt_api.Migrations
                     b.Navigation("matiere");
                 });
 
+            modelBuilder.Entity("edt_api.models.AnnonceLecture", b =>
+                {
+                    b.HasOne("edt_api.models.Annonce", "Annonce")
+                        .WithMany()
+                        .HasForeignKey("IdAnnonce")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("Annonce");
+                });
+
             modelBuilder.Entity("edt_api.models.Authentification", b =>
                 {
                     b.HasOne("edt_api.models.Utilisateur", "utilisateur")
@@ -1019,14 +1135,12 @@ namespace edt_api.Migrations
                     b.HasOne("edt_api.models.Enseignant", "enseignant")
                         .WithMany("messages")
                         .HasForeignKey("enseignantId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.HasOne("edt_api.models.Responsable", "responsable")
                         .WithMany("messages")
                         .HasForeignKey("responsableId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
+                        .OnDelete(DeleteBehavior.Cascade);
 
                     b.Navigation("edt");
 

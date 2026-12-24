@@ -14,7 +14,7 @@ import {
   FiKey,
 } from "react-icons/fi";
 import { Loader } from "../spin/Spinner";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 const Avatar = ({ avatar, setAvatar }) => {
   const handleUpload = (e) => {
@@ -318,31 +318,19 @@ const Profil = () => {
   const handleSave = async () => {
     try {
       await api.put(`/user/${id}`, formData);
-      Swal.fire({
-        title: "Succès",
-        text: "Profil mis à jour avec succès !",
-        icon: "success",
-        confirmButtonText: "OK",
-      });
+      toast.success("Succès", { description: "Profil mis à jour avec succès !" });
     } catch (err) {
       console.error(err);
-      Swal.fire({
-        title: "Erreur",
-        text: "Impossible de mettre à jour le profil.",
-        icon: "error",
-        confirmButtonText: "OK",
-      });
+      toast.error("Erreur", { description: "Impossible de mettre à jour le profil." });
     }
   };
 
   const handlePasswordChangeSubmit = async (e) => {
     e.preventDefault();
     if (passwordData.newPassword !== passwordData.confirmPassword) {
-      Swal.fire(
-        "Erreur",
-        "Les nouveaux mots de passe ne correspondent pas.",
-        "error",
-      );
+      toast.error("Erreur", {
+        description: "Les nouveaux mots de passe ne correspondent pas.",
+      });
       return;
     }
 
@@ -351,7 +339,7 @@ const Profil = () => {
         oldPassword: passwordData.oldPassword,
         newPassword: passwordData.newPassword,
       });
-      Swal.fire("Succès", "Mot de passe modifié avec succès.", "success");
+      toast.success("Succès", { description: "Mot de passe modifié avec succès." });
       setIsPasswordModalOpen(false);
       setPasswordData({
         oldPassword: "",
@@ -360,11 +348,9 @@ const Profil = () => {
       });
     } catch (err) {
       console.error(err);
-      Swal.fire(
-        "Erreur",
-        "Échec de la modification du mot de passe. Vérifiez l'ancien mot de passe.",
-        "error",
-      );
+      toast.error("Erreur", {
+        description: "Échec de la modification du mot de passe. Vérifiez l'ancien mot de passe.",
+      });
     }
   };
 

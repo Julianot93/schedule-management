@@ -7,7 +7,7 @@ import Confirm from "./notification/confirm";
 import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
 import { can } from "../hooks/permission";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 const emptyForm = {
   id: "",
@@ -79,23 +79,12 @@ const ClassRoom = () => {
       .then(() => {
         loadData();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données enregistrées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données enregistrées avec succès." });
       })
       .catch((err) => {
         console.error("Erreur d'envoi:", err.message);
-        Swal.fire({
-          title: "Erreur",
-          text:
-            err?.response?.data ||
-            "Une erreur est survenue lors de l'enregistrement.",
-          icon: "error",
-          confirmButtonText: "OK",
-        });
+        toast.error("Erreur", { description: err?.response?.data ||
+            "Une erreur est survenue lors de l'enregistrement." });
       });
     setShowModal(false);
   };
@@ -111,12 +100,7 @@ const ClassRoom = () => {
       .then(() => {
         loadData();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données modifiées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données modifiées avec succès." });
       })
       .catch((err) => console.error("Erreur d'envoi:", err.message));
     setShowModalEdit(false);
@@ -135,12 +119,7 @@ const ClassRoom = () => {
       .delete(`/salle/${deleteId}`)
       .then(() => {
         loadData();
-        Swal.fire({
-          title: "Succès",
-          text: "Données supprimées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données supprimées avec succès." });
       })
       .catch((err) => {
         console.error("Erreur: ", err.message);

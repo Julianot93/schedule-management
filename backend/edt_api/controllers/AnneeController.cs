@@ -1,11 +1,13 @@
 using edt_api.dtos;
 using edt_api.services;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace edt_api.controllers;
 
 [ApiController]
 [Route("api/annee")]
+[Authorize]
 public class AnneeController: ControllerBase
 {
     private readonly IAnnee _service;
@@ -27,6 +29,7 @@ public class AnneeController: ControllerBase
     }
 
     [HttpPost]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<ActionResult<AnneeDto>> Create([FromBody] CreateAnneeDto dto)
     {
         var created = await _service.AddAsync(dto);
@@ -34,6 +37,7 @@ public class AnneeController: ControllerBase
     }
     
     [HttpPut("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Update(int id, UpdateAnneeDto dto)
     {
         var ok = await _service.UpdateAsync(id, dto);
@@ -41,6 +45,7 @@ public class AnneeController: ControllerBase
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Delete(int id)
     {
         var ok = await _service.DeleteAsync(id);
@@ -48,10 +53,12 @@ public class AnneeController: ControllerBase
     }
 
     [HttpGet("deleted")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> GetDeleted()
         => Ok(await _service.GetDeletedAsync());
 
     [HttpPut("restore/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> Restore(int id)
     {
         var ok = await _service.RestoreAsync(id);
@@ -59,6 +66,7 @@ public class AnneeController: ControllerBase
     }
 
     [HttpDelete("permanent/{id}")]
+    [Authorize(Policy = "ResponsableOrAdmin")]
     public async Task<IActionResult> PermanentDelete(int id)
     {
         var ok = await _service.PermanentDeleteAsync(id);

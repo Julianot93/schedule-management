@@ -20,19 +20,17 @@ interface MentionRef {
   nom: string;
 }
 
-const NIVEAUX: { id: string; label: string }[] = [
-  { id: 'L1', label: 'Licence 1' },
-  { id: 'L2', label: 'Licence 2' },
-  { id: 'L3', label: 'Licence 3' },
-  { id: 'M1', label: 'Master 1' },
-  { id: 'M2', label: 'Master 2' },
-];
+interface NiveauRef {
+  id: string;
+  intitule: string;
+}
 
 export const AccessGate: React.FC<AccessGateProps> = ({
   onAuthenticated,
   onBackToPublic,
 }) => {
   const [mentions, setMentions] = useState<MentionRef[]>([]);
+  const [niveaux, setNiveaux] = useState<NiveauRef[]>([]);
   const [selectedMentionId, setSelectedMentionId] = useState<string>('');
   const [selectedNiveauId, setSelectedNiveauId] = useState<string>('');
   const [code, setCode] = useState('');
@@ -45,12 +43,14 @@ export const AccessGate: React.FC<AccessGateProps> = ({
   useEffect(() => {
     void (async () => {
       try {
-        const res = await fetch('/api/public/institution');
+        const res = await fetch('/api/public/references');
         if (!res.ok) throw new Error('Impossible de charger les mentions.');
-        const data = await res.json() as { mentions: MentionRef[] };
+        const data = await res.json() as { mentions: MentionRef[]; niveaux: NiveauRef[] };
         setMentions(data.mentions ?? []);
+        setNiveaux(data.niveaux ?? []);
       } catch {
         setMentions([]);
+        setNiveaux([]);
       } finally {
         setLoadingMentions(false);
       }
@@ -251,9 +251,9 @@ export const AccessGate: React.FC<AccessGateProps> = ({
                     className="w-full min-h-[44px] px-4 py-2.5 text-sm bg-white border border-[#e2e8f0] rounded-lg text-[#19256c] placeholder:text-[#64748b]/70 focus:outline-none focus:ring-2 focus:ring-[#19256c]/20 focus:border-[#19256c] transition-colors"
                   >
                     <option value="">Choisir un niveau…</option>
-                    {NIVEAUX.map((n) => (
+                    {niveaux.map((n) => (
                       <option key={n.id} value={n.id}>
-                        {n.label}
+                        {n.intitule}
                       </option>
                     ))}
                   </select>

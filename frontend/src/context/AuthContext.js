@@ -13,6 +13,7 @@ const AuthContext = createContext(undefined);
 
 const ROLE_MAP = {
   Admin: "admin",
+  Responsable: "secretary",
   Responsable_planning: "secretary",
   Enseignant: "teacher",
 };
@@ -83,40 +84,76 @@ export function AuthProvider({ children }) {
     refreshUser();
   }, [refreshUser]);
 
-  const login = async (credentials, selectedRole) => {
+  // selectedSpace = espace demandé dans le formulaire ("admin" | "teacher"),
+  // jamais le rôle réel : celui-ci est déterminé par le backend (base de
+  // données) et récupéré ensuite via refreshUser() / /user/profile.
+  const login = async (credentials, selectedSpace) => {
+    const resetState = () =>
+      setState({
+        user: null,
+        isAuthenticated: false,
+        isLoading: false,
+        role: null,
+      });
+
+    const fail = (message) => {
+      // Aucune session frontend incohérente après un refus du backend.
+      resetState();
+      return { success: false, message };
+    };
+
     try {
       const response = await api.post("/user/login", {
         email: credentials.email,
         mdp: credentials.mdp,
         client: "web",
+        space: selectedSpace,
       });
 
       if (!response.data) {
-        return {
-          success: false,
-          message: "Identifiants incorrects",
-        };
+        return fail("Identifiants incorrects");
       }
 
       // Récupérer le véritable rôle depuis le backend.
       const profile = await refreshUser();
 
       if (!profile.success) {
-        return {
-          success: false,
-          message:
-            profile.message ||
-            "Connexion réussie, mais impossible de récupérer le profil.",
-        };
+        return fail(
+          profile.message ||
+            "Connexion réussie, mais impossible de récupérer le profil."
+        );
       }
 
       if (!profile.role) {
-        return {
-          success: false,
-          message: `Rôle utilisateur non reconnu : ${
+        return fail(
+          `Rôle utilisateur non reconnu : ${
             profile.user?.userRole || "inconnu"
-          }`,
-        };
+          }`
+        );
+      }
+
+      // Défense en profondeur : le backend refuse déjà (403) avant d'émettre
+      // le cookie si le rôle réel ne correspond pas à l'espace demandé.
+      // Si un cookie de session préexistant a néanmoins permis de récupérer
+      // un profil incohérent, on le ferme et on refuse la connexion.
+      const allowedRoles =
+        selectedSpace === "admin"
+          ? ["admin", "secretary"]
+          : selectedSpace === "teacher"
+            ? ["teacher"]
+            : null;
+
+      if (allowedRoles && !allowedRoles.includes(profile.role)) {
+        try {
+          await api.post("/user/logout");
+        } catch {
+          // La réinitialisation de l'état local suffit à fermer la session.
+        }
+        return fail(
+          selectedSpace === "admin"
+            ? "Votre compte ne possède pas les autorisations nécessaires pour accéder à l'espace Administration."
+            : "Votre compte ne possède pas les autorisations nécessaires pour accéder à l'espace Enseignant."
+        );
       }
 
       return {
@@ -125,10 +162,13 @@ export function AuthProvider({ children }) {
         role: profile.role,
       };
     } catch (error) {
-      return {
-        success: false,
-        message: error.response?.data?.message || "Erreur de connexion",
-      };
+      return fail(
+        error.response?.data?.message ||
+          (typeof error.response?.data === "string"
+            ? error.response.data
+            : null) ||
+          "Erreur de connexion"
+      );
     }
   };
 

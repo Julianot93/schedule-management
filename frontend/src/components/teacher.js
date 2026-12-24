@@ -37,7 +37,7 @@ import AlertInfo from "./notification/alert";
 import Confirm from "./notification/confirm";
 import api from "../hooks/api";
 import { Loader } from "./spin/Spinner";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { can } from "../hooks/permission";
 
 const emptyForm = {
@@ -109,22 +109,11 @@ const Teacher = () => {
       .then(() => {
         loadData();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données enregistrées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données enregistrées avec succès." });
       })
       .catch((err) =>
-        Swal.fire({
-          title: "Erreur",
-          text:
-            err?.response?.data ||
-            "Une erreur est survenue lors de l'enregistrement.",
-          icon: "error",
-          confirmButtonText: "OK",
-        }),
+        toast.error("Erreur", { description: err?.response?.data ||
+            "Une erreur est survenue lors de l'enregistrement." }),
       );
 
     setShowModal(false);
@@ -138,12 +127,7 @@ const Teacher = () => {
       .then(() => {
         loadData();
         setFormData(emptyForm);
-        Swal.fire({
-          title: "Succès",
-          text: "Données modifiées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données modifiées avec succès." });
       })
       .catch((err) => console.error("Erreur d'envoi:", err.message));
     setShowModalEdit(false);
@@ -162,12 +146,7 @@ const Teacher = () => {
       .delete(`/user/teacher/${deleteId}`)
       .then(() => {
         loadData();
-        Swal.fire({
-          title: "Succès",
-          text: "Données supprimées avec succès.",
-          icon: "success",
-          confirmButtonText: "OK",
-        });
+        toast.success("Succès", { description: "Données supprimées avec succès." });
       })
       .catch((err) => {
         console.error("Erreur: ", err.message);
@@ -308,22 +287,14 @@ const Teacher = () => {
                 clearInterval(finishInterval);
                 setImporting(false);
                 loadData();
-                Swal.fire({
-                  title: "Importation terminée !",
-                  text: "Les données ont été importées avec succès.",
-                  icon: "success",
-                });
+                toast.success("Importation terminée !", { description: "Les données ont été importées avec succès." });
               }
             }, 100);
           })
           .catch(() => {
             clearInterval(interval);
             setImporting(false);
-            Swal.fire({
-              title: "Erreur d'importation",
-              text: "Une erreur est survenue lors de l'importation des données.",
-              icon: "error",
-            });
+            toast.error("Erreur d'importation", { description: "Une erreur est survenue lors de l'importation des données." });
           });
       },
       error: () => {

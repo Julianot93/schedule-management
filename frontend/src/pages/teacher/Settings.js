@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { User, Lock, Bell, Save, Loader2, AlertCircle, CheckCircle, Eye, EyeOff } from "lucide-react";
+import { User, Lock, Bell, Save, Loader2, AlertCircle, CheckCircle, Eye, EyeOff, Settings as SettingsIcon } from "lucide-react";
 import { AuthProvider, useAuth } from "../../context/AuthContext";
 import api from "../../hooks/api";
 
@@ -118,14 +118,21 @@ function SettingsContent() {
   ];
 
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900">Paramètres</h1>
-        <p className="text-slate-500 mt-1">Gérez votre compte et vos préférences</p>
+    <div className="space-y-6 font-sans">
+      <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 bg-ift-white p-6 rounded-2xl shadow-xs border-b-2 border-ift-primary">
+        <div className="flex items-start sm:items-center gap-4">
+          <div className="w-12 h-12 rounded-2xl bg-ift-primary text-ift-white flex items-center justify-center shrink-0 shadow-xs">
+            <SettingsIcon className="w-5 h-5" />
+          </div>
+          <div>
+            <h2 className="text-xl sm:text-2xl font-bold tracking-tight text-ift-text">Paramètres</h2>
+            <p className="text-sm text-ift-muted mt-1">Gérez votre compte et vos préférences</p>
+          </div>
+        </div>
       </div>
 
       <div className="card">
-        <div className="border-b border-slate-200">
+        <div className="border-b border-ift-border">
           <nav className="flex gap-6 px-6" aria-label="Settings tabs">
             {tabs.map((tab) => (
               <button
@@ -133,8 +140,8 @@ function SettingsContent() {
                 onClick={() => setActiveTab(tab.id)}
                 className={`py-4 px-1 border-b-2 font-medium text-sm flex items-center gap-2 transition-colors ${
                   activeTab === tab.id
-                    ? "border-primary-500 text-primary-600"
-                    : "border-transparent text-slate-500 hover:text-slate-700 hover:border-slate-300"
+                    ? "border-ift-primary text-ift-primary font-semibold"
+                    : "border-transparent text-ift-muted hover:text-ift-text hover:border-ift-muted"
                 }`}
               >
                 <tab.icon className="w-4 h-4" />
@@ -146,13 +153,13 @@ function SettingsContent() {
 
         <div className="p-6">
           {error && (
-            <div className="mb-4 p-3 rounded-lg bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm flex items-center gap-2">
               <AlertCircle className="w-4 h-4 flex-shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {success && (
-            <div className="mb-4 p-3 rounded-lg bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
+            <div className="mb-4 p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 text-sm flex items-center gap-2">
               <CheckCircle className="w-4 h-4 flex-shrink-0" />
               <span>{success}</span>
             </div>
@@ -160,7 +167,7 @@ function SettingsContent() {
 
           {activeTab === "profile" && (
             <form onSubmit={handleProfileSubmit} className="space-y-6 max-w-2xl">
-              <h2 className="text-lg font-semibold text-slate-900">Informations personnelles</h2>
+              <h2 className="text-lg font-semibold text-ift-text">Informations personnelles</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label htmlFor="nom" className="label">Nom <span className="text-red-500">*</span></label>
@@ -216,7 +223,7 @@ function SettingsContent() {
                   />
                 </div>
               </div>
-              <div className="flex justify-end pt-4 border-t border-slate-200">
+              <div className="flex justify-end pt-4 border-t border-ift-border">
                 <button type="submit" className="btn-primary" disabled={isLoading}>
                   {isLoading ? (
                     <>
@@ -236,7 +243,7 @@ function SettingsContent() {
 
           {activeTab === "password" && (
             <form onSubmit={handlePasswordSubmit} className="space-y-6 max-w-xl">
-              <h2 className="text-lg font-semibold text-slate-900">Changer le mot de passe</h2>
+              <h2 className="text-lg font-semibold text-ift-text">Changer le mot de passe</h2>
               <div>
                 <label htmlFor="currentPassword" className="label">Mot de passe actuel <span className="text-red-500">*</span></label>
                 <div className="relative">
@@ -251,7 +258,7 @@ function SettingsContent() {
                   <button
                     type="button"
                     onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ift-muted hover:text-ift-primary"
                   >
                     {showCurrentPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
@@ -272,12 +279,12 @@ function SettingsContent() {
                   <button
                     type="button"
                     onClick={() => setShowNewPassword(!showNewPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ift-muted hover:text-ift-primary"
                   >
                     {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
-                <p className="text-xs text-slate-500 mt-1">Minimum 8 caractères</p>
+                <p className="text-xs text-ift-muted mt-1">Minimum 8 caractères</p>
               </div>
               <div>
                 <label htmlFor="confirmPassword" className="label">Confirmer le nouveau mot de passe <span className="text-red-500">*</span></label>
@@ -293,13 +300,13 @@ function SettingsContent() {
                   <button
                     type="button"
                     onClick={() => setShowConfirmPassword(!showConfirmPassword)}
-                    className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600"
+                    className="absolute right-3 top-1/2 -translate-y-1/2 text-ift-muted hover:text-ift-primary"
                   >
                     {showConfirmPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
                   </button>
                 </div>
               </div>
-              <div className="flex justify-end pt-4 border-t border-slate-200">
+              <div className="flex justify-end pt-4 border-t border-ift-border">
                 <button type="submit" className="btn-primary" disabled={isLoading}>
                   {isLoading ? (
                     <>
@@ -319,16 +326,16 @@ function SettingsContent() {
 
           {activeTab === "notifications" && (
             <form onSubmit={handleNotifSubmit} className="space-y-6 max-w-2xl">
-              <h2 className="text-lg font-semibold text-slate-900">Préférences de notification</h2>
-              <p className="text-slate-500">Choisissez les types de notifications que vous souhaitez recevoir</p>
+              <h2 className="text-lg font-semibold text-ift-text">Préférences de notification</h2>
+              <p className="text-sm text-ift-muted">Choisissez les types de notifications que vous souhaitez recevoir</p>
 
               <div className="space-y-4">
-                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-4 bg-ift-background rounded-xl border border-ift-border">
                   <div className="flex items-center gap-3">
-                    <Bell className="w-5 h-5 text-slate-400" />
+                    <Bell className="w-5 h-5 text-ift-muted" />
                     <div>
-                      <p className="font-medium text-slate-900">Notifications par email</p>
-                      <p className="text-sm text-slate-500">Recevoir les notifications par email</p>
+                      <p className="font-medium text-ift-text">Notifications par email</p>
+                      <p className="text-sm text-ift-muted">Recevoir les notifications par email</p>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
@@ -338,16 +345,16 @@ function SettingsContent() {
                       onChange={(e) => setNotifPrefs({ ...notifPrefs, emailNotifications: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                    <div className="w-11 h-6 bg-ift-border peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#19256c]/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-ift-border after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ift-white after:border-ift-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ift-primary"></div>
                   </label>
                 </div>
 
-                <div className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                <div className="flex items-center justify-between p-4 bg-ift-background rounded-xl border border-ift-border">
                   <div className="flex items-center gap-3">
-                    <Bell className="w-5 h-5 text-slate-400" />
+                    <Bell className="w-5 h-5 text-ift-muted" />
                     <div>
-                      <p className="font-medium text-slate-900">Notifications push</p>
-                      <p className="text-sm text-slate-500">Recevoir les notifications push sur le navigateur</p>
+                      <p className="font-medium text-ift-text">Notifications push</p>
+                      <p className="text-sm text-ift-muted">Recevoir les notifications push sur le navigateur</p>
                     </div>
                   </div>
                   <label className="relative inline-flex items-center cursor-pointer">
@@ -357,12 +364,12 @@ function SettingsContent() {
                       onChange={(e) => setNotifPrefs({ ...notifPrefs, pushNotifications: e.target.checked })}
                       className="sr-only peer"
                     />
-                    <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                    <div className="w-11 h-6 bg-ift-border peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#19256c]/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-ift-border after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ift-white after:border-ift-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ift-primary"></div>
                   </label>
                 </div>
               </div>
 
-              <h3 className="text-md font-medium text-slate-900 pt-4 border-t border-slate-200">Types de notifications</h3>
+              <h3 className="text-md font-medium text-ift-text pt-4 border-t border-ift-border">Types de notifications</h3>
               <div className="space-y-4">
                 {[
                   { key: "scheduleChanges", label: "Changements d'emploi du temps", desc: "Modifications de votre planning" },
@@ -370,10 +377,10 @@ function SettingsContent() {
                   { key: "messages", label: "Nouveaux messages", desc: "Messages de l'administration" },
                   { key: "cancellations", label: "Demandes d'annulation", desc: "Statut de vos demandes" },
                 ].map((item) => (
-                  <div key={item.key} className="flex items-center justify-between p-4 bg-slate-50 rounded-lg">
+                  <div key={item.key} className="flex items-center justify-between p-4 bg-ift-background rounded-xl border border-ift-border">
                     <div>
-                      <p className="font-medium text-slate-900">{item.label}</p>
-                      <p className="text-sm text-slate-500">{item.desc}</p>
+                      <p className="font-medium text-ift-text">{item.label}</p>
+                      <p className="text-sm text-ift-muted">{item.desc}</p>
                     </div>
                     <label className="relative inline-flex items-center cursor-pointer">
                       <input
@@ -382,13 +389,13 @@ function SettingsContent() {
                         onChange={(e) => setNotifPrefs({ ...notifPrefs, [item.key]: e.target.checked })}
                         className="sr-only peer"
                       />
-                      <div className="w-11 h-6 bg-slate-200 peer-focus:outline-none peer-focus:ring-4 peer-focus:ring-primary-300 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-primary-600"></div>
+                      <div className="w-11 h-6 bg-ift-border peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-[#19256c]/20 rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-ift-border after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-ift-white after:border-ift-border after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-ift-primary"></div>
                     </label>
                   </div>
                 ))}
               </div>
 
-              <div className="flex justify-end pt-4 border-t border-slate-200">
+              <div className="flex justify-end pt-4 border-t border-ift-border">
                 <button type="submit" className="btn-primary" disabled={isLoading}>
                   {isLoading ? (
                     <>

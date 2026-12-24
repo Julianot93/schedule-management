@@ -15,12 +15,14 @@ interface AnnouncementsViewProps {
   announcements: Announcement[];
   institutionName: string;
   onBackToSchedule?: () => void;
+  onOpenAnnouncement?: (id: string) => void;
 }
 
 export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
   announcements,
   institutionName,
   onBackToSchedule,
+  onOpenAnnouncement,
 }) => {
   const [selectedCategory, setSelectedCategory] = useState<'Toutes' | AnnouncementCategory>('Toutes');
   const [searchQuery, setSearchQuery] = useState('');
@@ -57,6 +59,11 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
 
   const markImageFailed = (id: string) => {
     setFailedImages((prev) => ({ ...prev, [id]: true }));
+  };
+
+  const openAnnouncement = (announcement: Announcement) => {
+    setActiveAnnouncement(announcement);
+    onOpenAnnouncement?.(announcement.id);
   };
 
   return (
@@ -188,7 +195,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
                   </span>
                   <button
                     type="button"
-                    onClick={() => setActiveAnnouncement(leadAnnouncement)}
+                    onClick={() => openAnnouncement(leadAnnouncement)}
                     className="min-h-[40px] px-4 py-2 rounded-lg bg-[#19256c] hover:bg-[#131d56] text-white text-xs font-semibold inline-flex items-center gap-2 transition-colors"
                   >
                     <span>Lire le communiqué</span>
@@ -248,7 +255,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
                       <span className="text-xs text-[#64748b] truncate">{item.author}</span>
                       <button
                         type="button"
-                        onClick={() => setActiveAnnouncement(item)}
+                        onClick={() => openAnnouncement(item)}
                         className="text-xs font-semibold text-[#19256c] hover:text-[#9a6f00] inline-flex items-center gap-1 whitespace-nowrap shrink-0 transition-colors"
                       >
                         <span>Consulter</span>
@@ -285,7 +292,7 @@ export const AnnouncementsView: React.FC<AnnouncementsViewProps> = ({
 
                   <button
                     type="button"
-                    onClick={() => setActiveAnnouncement(item)}
+                    onClick={() => openAnnouncement(item)}
                     className="min-h-[40px] px-4 py-2 rounded-lg border border-[#e2e8f0] bg-white hover:border-[#dea400] text-xs font-semibold text-[#19256c] inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 self-start sm:self-center transition-colors"
                   >
                     <span>Lire la note</span>

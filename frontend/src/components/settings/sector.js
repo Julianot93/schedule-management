@@ -3,7 +3,7 @@ import { FaRegCalendarAlt, FaUniversity } from "react-icons/fa";
 import { MdSchool } from "react-icons/md";
 import { FiPlus, FiTrash2 } from "react-icons/fi";
 import api from "../../hooks/api";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 
 const Sector = () => {
   const [mentions, setMentions] = useState([]);
@@ -45,12 +45,9 @@ const Sector = () => {
     api.post("/mention", { nomMention }).then(() => {
       loadData();
       setNomMention("");
-      Swal.fire({
-        title: "Succès",
-        text: "Mention ajoutée avec succès.",
-        icon: "success",
-        timer: 1500,
-        showConfirmButton: false,
+      toast.success("Succès", {
+        description: "Mention ajoutée avec succès.",
+        duration: 1500,
       });
     });
   };
@@ -61,12 +58,9 @@ const Sector = () => {
     api.post("/niveau", { intitule }).then(() => {
       loadData();
       setIntitule("");
-      Swal.fire({
-        title: "Succès",
-        text: "Niveau ajouté avec succès.",
-        icon: "success",
-        timer: 1500,
-        showConfirmButton: false,
+      toast.success("Succès", {
+        description: "Niveau ajouté avec succès.",
+        duration: 1500,
       });
     });
   };
@@ -97,11 +91,9 @@ const Sector = () => {
   const ajouterAnnee = (e) => {
     e.preventDefault();
     if (!anneeData.debut || !anneeData.fin) {
-      Swal.fire(
-        "Erreur",
-        "Veuillez sélectionner les années de début et de fin.",
-        "error",
-      );
+      toast.error("Erreur", {
+        description: "Veuillez sélectionner les années de début et de fin.",
+      });
       return;
     }
 
@@ -110,12 +102,9 @@ const Sector = () => {
       .then(() => {
         loadData();
         setAnneeData({ debut: "", fin: "", status: "Inactive" });
-        Swal.fire({
-          title: "Succès",
-          text: "Année scolaire ajoutée avec succès",
-          icon: "success",
-          timer: 1500,
-          showConfirmButton: false,
+        toast.success("Succès", {
+          description: "Année scolaire ajoutée avec succès",
+          duration: 1500,
         });
       })
       .catch((err) => console.error("Erreur de l'envoie:", err.message));

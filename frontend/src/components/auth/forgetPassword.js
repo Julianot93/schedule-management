@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from "react";
-import Swal from "sweetalert2";
+import { toast } from "sonner";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import api from "../../hooks/api";
 import Office from "../../assets/espace-de-travail.png";
@@ -16,10 +16,6 @@ import {
   User,
 } from "lucide-react";
 
-const swalTheme = {
-  backdrop: "rgba(25, 37, 108, 0.35)",
-  confirmButtonColor: "#19256c",
-};
 
 const CODE_LENGTH = 6;
 
@@ -109,33 +105,18 @@ export default function ForgotPassword() {
     e.preventDefault();
 
     if (!form.email) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Veuillez saisir votre email !",
-      });
+      toast.error("Erreur", { description: "Veuillez saisir votre email !" });
       return;
     }
 
     if (isTeacherActivation && !form.matricule) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Veuillez saisir votre matricule !",
-      });
+      toast.error("Erreur", { description: "Veuillez saisir votre matricule !" });
       return;
     }
 
     const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
     if (!emailRegex.test(form.email)) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Veuillez saisir un email valide !",
-      });
+      toast.error("Erreur", { description: "Veuillez saisir un email valide !" });
       return;
     }
 
@@ -167,16 +148,10 @@ export default function ForgotPassword() {
         setCooldown(45);
         setStep("code");
       } else {
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: isTeacherActivation ? "Enseignant non trouvé" : "Email non trouvé",
-          text:
-            response.data.message ||
+        toast.error(isTeacherActivation ? "Enseignant non trouvé" : "Email non trouvé", { description: response.data.message ||
             (isTeacherActivation
               ? "Aucun enseignant ne correspond à ces informations."
-              : "Cet email n'existe pas dans notre système."),
-        });
+              : "Cet email n'existe pas dans notre système.") });
       }
     } catch (error) {
       let errorMessage = "Erreur lors de l'envoi du code.";
@@ -187,12 +162,7 @@ export default function ForgotPassword() {
       } else if (error.response?.data?.message) {
         errorMessage = error.response.data.message;
       }
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: errorMessage,
-      });
+      toast.error("Erreur", { description: errorMessage });
     } finally {
       setLoading(false);
     }
@@ -220,27 +190,12 @@ export default function ForgotPassword() {
         setForm((prev) => ({ ...prev, code: "", token: "" }));
         setCooldown(45);
         inputsRef.current[0]?.focus();
-        Swal.fire({
-          ...swalTheme,
-          icon: "success",
-          title: "Code renvoyé",
-          text: "Un nouveau code a été envoyé à votre adresse email.",
-        });
+        toast.success("Code renvoyé", { description: "Un nouveau code a été envoyé à votre adresse email." });
       } else {
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: "Erreur",
-          text: response.data.message || "Impossible de renvoyer le code.",
-        });
+        toast.error("Erreur", { description: response.data.message || "Impossible de renvoyer le code." });
       }
     } catch (error) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: error.response?.data?.message || "Erreur lors du renvoi du code.",
-      });
+      toast.error("Erreur", { description: error.response?.data?.message || "Erreur lors du renvoi du code." });
     } finally {
       setResending(false);
     }
@@ -250,12 +205,7 @@ export default function ForgotPassword() {
   const verifyCodeValue = useCallback(
     async (codeToVerify) => {
       if (!codeToVerify || codeToVerify.length !== CODE_LENGTH) {
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: "Code incomplet",
-          text: "Le code doit contenir 6 chiffres.",
-        });
+        toast.error("Code incomplet", { description: "Le code doit contenir 6 chiffres." });
         return;
       }
 
@@ -297,26 +247,15 @@ export default function ForgotPassword() {
           }, 550);
         } else {
           setCodeValid(false);
-          Swal.fire({
-            ...swalTheme,
-            icon: "error",
-            title: "Code invalide",
-            text:
-              response.data.message ||
-              "Code de vérification invalide ou expiré.",
-          });
+          toast.error("Code invalide", { description: response.data.message ||
+              "Code de vérification invalide ou expiré." });
         }
       } catch (error) {
         setCodeValid(false);
         let errorMessage = "Code de vérification invalide ou expiré.";
         if (error.response?.data?.message)
           errorMessage = error.response.data.message;
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: "Erreur",
-          text: errorMessage,
-        });
+        toast.error("Erreur", { description: errorMessage });
       } finally {
         setVerifyingCode(false);
       }
@@ -391,32 +330,17 @@ export default function ForgotPassword() {
     e.preventDefault();
 
     if (!form.password || form.password.length < 6) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Le mot de passe doit contenir au moins 6 caractères !",
-      });
+      toast.error("Erreur", { description: "Le mot de passe doit contenir au moins 6 caractères !" });
       return;
     }
 
     if (form.password !== form.confirmPassword) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Les mots de passe ne correspondent pas !",
-      });
+      toast.error("Erreur", { description: "Les mots de passe ne correspondent pas !" });
       return;
     }
 
     if (!form.token && !isTeacherActivation) {
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: "Session expirée. Veuillez recommencer depuis le début.",
-      });
+      toast.error("Erreur", { description: "Session expirée. Veuillez recommencer depuis le début." });
       setStep("email");
       return;
     }
@@ -443,36 +367,20 @@ export default function ForgotPassword() {
       }
 
       if (response.data.success) {
-        Swal.fire({
-          ...swalTheme,
-          icon: "success",
-          title: isFirstLogin || isTeacherActivation ? "Compte activé !" : "Mot de passe mis à jour",
-          text: isFirstLogin || isTeacherActivation
+        toast.success(isFirstLogin || isTeacherActivation ? "Compte activé !" : "Mot de passe mis à jour", { description: isFirstLogin || isTeacherActivation
             ? "Votre mot de passe a été défini et votre compte est activé. Vous pouvez maintenant vous connecter."
-            : "Votre mot de passe a été modifié avec succès !",
-        }).then(() => {
+            : "Votre mot de passe a été modifié avec succès !" }).then(() => {
           window.location.href = "/login";
         });
       } else {
-        Swal.fire({
-          ...swalTheme,
-          icon: "error",
-          title: "Erreur",
-          text:
-            response.data.message || "Impossible de modifier le mot de passe.",
-        });
+        toast.error("Erreur", { description: response.data.message || "Impossible de modifier le mot de passe." });
       }
     } catch (error) {
       let errorMessage = "Erreur lors de la modification du mot de passe.";
       if (error.response?.data?.message)
         errorMessage = error.response.data.message;
 
-      Swal.fire({
-        ...swalTheme,
-        icon: "error",
-        title: "Erreur",
-        text: errorMessage,
-      });
+      toast.error("Erreur", { description: errorMessage });
     } finally {
       setLoading(false);
     }
