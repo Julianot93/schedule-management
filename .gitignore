@@ -37,7 +37,7 @@ mobile/android/.gradle/ android/.kotlin/
 
 # Jest
 coverage/
-.jest/
+.jest
 
 # Logs
 *.log
@@ -49,6 +49,7 @@ obj/
 *.cache
 *.vs/
 
+.env
 .vscode/
 .idea/
 .DS_Store
