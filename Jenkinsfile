@@ -53,8 +53,9 @@ pipeline {
                         '''
                     }
                 }
+                script { apiBuilt = true }
             }
-            script { apiBuilt = true }
+            
         }
 
         stage('Build & Push Frontend') {
@@ -82,16 +83,28 @@ pipeline {
                         '''
                     }
                 }
+                script { frontBuilt = true }
             }
-            script { frontBuilt = true }
+            
         }
 
+        
         stage('GitOps Update Manifests') {
             when {
                 expression { return apiBuilt || frontBuilt }
             }
             steps {
-                withCredentials([string(credentialsId: "${GITOPS_CREDS_ID}", variable: 'GIT_TOKEN')]) {
+                withCredentials([
+                    string(
+                        credentialsId: "${GITOPS_CREDS_ID}",
+                        variable: 'GIT_TOKEN'
+                    ),
+                    usernamePassword(
+                        credentialsId: "${DOCKER_HUB_CREDS}",
+                        usernameVariable: 'DOCKER_HUB_USER',
+                        passwordVariable: 'DOCKER_PASSWORD'
+                    )
+                ]) {
                     withEnv([
                         "API_BUILT=${apiBuilt}",
                         "FRONT_BUILT=${frontBuilt}"
@@ -108,37 +121,57 @@ pipeline {
                             "$WORKDIR"
 
                         cd "$WORKDIR"
+
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@schedconnect.local"
 
                         python3 - << 'PY'
-                        import os, re, sys
-                        from pathlib import Path
+        import os, re, sys
+        from pathlib import Path
 
-                        user = os.environ["DOCKER_HUB_USER"]
-                        ver = os.environ["BUILD_NUMBER"]
+        user = os.environ["DOCKER_HUB_USER"]
+        ver = os.environ["BUILD_NUMBER"]
 
-                        def bump(rel_path: str, image_name: str, enabled: bool):
-                            if not enabled:
-                                return
-                            p = Path(rel_path)
-                            if not p.exists():
-                                print(f"WARN: {rel_path} introuvable", file=sys.stderr)
-                                return
-                            txt = p.read_text()
-                            pattern = r"(image:\s*" + re.escape(user) + r"/" + re.escape(image_name) + r":)[^\s]+"
-                            replacement = r"\1" + ver
-                            new_txt, n = re.subn(pattern, replacement, txt)
-                            if n == 0:
-                                raise SystemExit(f"Champ image {user}/{image_name} introuvable dans {rel_path}")
-                            p.write_text(new_txt)
-                            print(f"UPDATED {rel_path} -> {ver}")
+        def bump(rel_path, image_name, enabled):
+            if not enabled:
+                return
 
-                        bump("apps/schedconnect/rollout-api.yml", "schedconnect-api", os.environ["API_BUILT"] == "true")
-                        bump("apps/schedconnect/rollout-front.yml", "schedconnect-front", os.environ["FRONT_BUILT"] == "true")
-                        PY
+            p = Path(rel_path)
+
+            if not p.exists():
+                print(f"WARN: {rel_path} introuvable", file=sys.stderr)
+                return
+
+            txt = p.read_text()
+
+            pattern = r"(image:\\s*)" + re.escape(user) + r"/" + re.escape(image_name) + r":([^\\s]+)"
+            replacement = r"\\g<1>" + user + "/" + image_name + ":" + ver
+
+            new_txt, n = re.subn(pattern, replacement, txt)
+
+            if n == 0:
+                raise SystemExit(
+                    f"Champ image {user}/{image_name} introuvable dans {rel_path}"
+                )
+
+            p.write_text(new_txt)
+            print(f"UPDATED {rel_path} -> {ver}")
+
+        bump(
+            "apps/schedconnect/rollout-api.yml",
+            "schedconnect-api",
+            os.environ["API_BUILT"] == "true"
+        )
+
+        bump(
+            "apps/schedconnect/rollout-front.yml",
+            "schedconnect-front",
+            os.environ["FRONT_BUILT"] == "true"
+        )
+        PY
 
                         git add apps/schedconnect/
+
                         if ! git diff --cached --quiet; then
                             git commit -m "ci(schedconnect): bump image tags to ${BUILD_NUMBER} [skip ci]"
                             git push origin "${GITOPS_BRANCH}"
@@ -150,6 +183,7 @@ pipeline {
                 }
             }
         }
+
     }
 
     post {
