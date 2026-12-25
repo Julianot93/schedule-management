@@ -96,7 +96,7 @@ const Navbar = ({ isOpen, onClose }) => {
               </h4>
               <ul className="space-y-1">
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Dashboard", "/dashboard")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl
                         font-semibold text-sm transition-all ${
@@ -109,7 +109,7 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Dashboard" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Dashboard
-                  </Link>
+                  </button>
                 </li>
               </ul>
             </div>
@@ -121,7 +121,7 @@ const Navbar = ({ isOpen, onClose }) => {
               </h4>
               <ul className="space-y-1">
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Enseignant", "/enseignant")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                       active === "Enseignant"
@@ -133,10 +133,10 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Enseignant" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Enseignants
-                  </Link>
+                  </button>
                 </li>
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Matiere", "/matiere")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                       active === "Matiere"
@@ -148,10 +148,10 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Matiere" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Matières
-                  </Link>
+                  </button>
                 </li>
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Salle", "/salle")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                       active === "Salle"
@@ -163,10 +163,10 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Salle" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Salles
-                  </Link>
+                  </button>
                 </li>
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Planning", "/planning")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                       active === "Planning"
@@ -178,11 +178,11 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Planning" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Emploi du temps
-                  </Link>
+                  </button>
                 </li>
 
                 <li>
-                  <Link
+                  <button type="button"
                     onClick={() => menuClick("Notifications", "/notifications")}
                     className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                       active === "Notifications"
@@ -194,7 +194,7 @@ const Navbar = ({ isOpen, onClose }) => {
                       className={`w-5 h-5 ${active === "Notifications" ? "text-ift-white" : "text-white/70"}`}
                     />
                     Notifications
-                  </Link>
+                  </button>
                 </li>
 
                 {/* Menu Statistiques avec Accordéon */}
@@ -217,7 +217,7 @@ const Navbar = ({ isOpen, onClose }) => {
                   {openStats && (
                     <ul className="ml-9 mt-1 space-y-1 text-sm border-l-2 border-slate-800 pl-3">
                       <li>
-                        <Link
+                        <button type="button"
                           onClick={() =>
                             menuClick(
                               "Disponibilite",
@@ -231,10 +231,10 @@ const Navbar = ({ isOpen, onClose }) => {
                           }`}
                         >
                           Disponibilité
-                        </Link>
+                        </button>
                       </li>
                       <li>
-                        <Link
+                        <button type="button"
                           onClick={() =>
                             menuClick(
                               "Heures",
@@ -248,7 +248,7 @@ const Navbar = ({ isOpen, onClose }) => {
                           }`}
                         >
                           Heures enseignants
-                        </Link>
+                        </button>
                       </li>
                     </ul>
                   )}
@@ -256,7 +256,7 @@ const Navbar = ({ isOpen, onClose }) => {
 
                 {can(role, "profil") && (
                   <li>
-                    <Link
+                    <button type="button"
                       onClick={() => menuClick("Profile", "/profile")}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                         active === "Profile"
@@ -268,7 +268,7 @@ const Navbar = ({ isOpen, onClose }) => {
                         className={`w-5 h-5 ${active === "Profile" ? "text-white" : "text-white/70"}`}
                       />
                       Profil
-                    </Link>
+                    </button>
                   </li>
                 )}
               </ul>
@@ -282,7 +282,7 @@ const Navbar = ({ isOpen, onClose }) => {
                 </h4>
                 <ul className="space-y-1">
                   <li>
-                    <Link
+                    <button type="button"
                       onClick={() => menuClick("users", "/users")}
                       className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                         active === "users"
@@ -294,12 +294,12 @@ const Navbar = ({ isOpen, onClose }) => {
                         className={`w-5 h-5 ${active === "users" ? "text-white" : "text-white/70"}`}
                       />
                       Utilisateurs
-                    </Link>
+                    </button>
                   </li>
 
                   {can(role, "audit") && (
                     <li>
-                      <Link
+                      <button type="button"
                         onClick={() => menuClick("audit", "/audit")}
                         className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                           active === "audit"
@@ -311,13 +311,13 @@ const Navbar = ({ isOpen, onClose }) => {
                           className={`w-5 h-5 ${active === "audit" ? "text-white" : "text-white/70"}`}
                         />
                         Audit
-                      </Link>
+                      </button>
                     </li>
                   )}
 
                   {can(role, "corbeille") && (
                     <li>
-                      <Link
+                      <button type="button"
                         onClick={() => menuClick("corbeille", "/corbeille")}
                         className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                           active === "corbeille"
@@ -329,7 +329,7 @@ const Navbar = ({ isOpen, onClose }) => {
                           className={`w-5 h-5 ${active === "corbeille" ? "text-ift-primary" : "text-white/70"}`}
                         />
                         Corbeille
-                      </Link>
+                      </button>
                     </li>
                   )}
 
@@ -352,7 +352,7 @@ const Navbar = ({ isOpen, onClose }) => {
                     {openSettings && (
                       <ul className="ml-9 mt-1 space-y-1 text-sm border-l-2 border-slate-800 pl-3">
                         <li>
-                          <Link
+                          <button type="button"
                             onClick={() =>
                               menuClick("ParamProfile", "/parametre/profile")
                             }
@@ -363,10 +363,10 @@ const Navbar = ({ isOpen, onClose }) => {
                             }`}
                           >
                             Profil
-                          </Link>
+                          </button>
                         </li>
                         <li>
-                          <Link
+                          <button type="button"
                             onClick={() =>
                               menuClick("Curcus", "/parametre/curcus")
                             }
@@ -377,7 +377,7 @@ const Navbar = ({ isOpen, onClose }) => {
                             }`}
                           >
                             Cursus
-                          </Link>
+                          </button>
                         </li>
                       </ul>
                     )}
@@ -394,7 +394,7 @@ const Navbar = ({ isOpen, onClose }) => {
                 </h4>
                 <ul className="space-y-1">
                   <li>
-                    <Link
+                    <button type="button"
                       onClick={() =>
                         menuClick("adminMessages", "/admin/messages")
                       }
@@ -408,7 +408,7 @@ const Navbar = ({ isOpen, onClose }) => {
                         className={`w-5 h-5 ${active === "adminMessages" ? "text-white" : "text-white/70"}`}
                       />
                       Messages
-                    </Link>
+                    </button>
                   </li>
                 </ul>
               </div>
@@ -423,7 +423,7 @@ const Navbar = ({ isOpen, onClose }) => {
                 <ul className="space-y-1">
                   {can(role, "annonces") && (
                     <li>
-                      <Link
+                      <button type="button"
                         onClick={() => menuClick("annonces", "/annonces")}
                         className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                           active === "Annonces"
@@ -433,12 +433,12 @@ const Navbar = ({ isOpen, onClose }) => {
                       >
                         <FiMail className={`w-5 h-5 ${active === "Annonces" ? "text-white" : "text-white/70"}`} />
                         Annonces
-                      </Link>
+                      </button>
                     </li>
                   )}
                   {can(role, "accessCodes") && (
                     <li>
-                      <Link
+                      <button type="button"
                         onClick={() => menuClick("codesAcces", "/codes-acces")}
                         className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
                           active === "CodesAcces"
@@ -448,7 +448,7 @@ const Navbar = ({ isOpen, onClose }) => {
                       >
                         <KeyRound className={`w-5 h-5 ${active === "CodesAcces" ? "text-white" : "text-white/70"}`} />
                         Codes d’accès portail
-                      </Link>
+                      </button>
                     </li>
                   )}
                 </ul>
