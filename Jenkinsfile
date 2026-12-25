@@ -29,9 +29,9 @@ pipeline {
         }
 
         stage('Build & Push Backend') {
-            // when {
-            //     changeset "backend/**"
-            // }
+            when {
+                changeset "backend/**"
+            }
             steps {
                 dir('backend') {
                     withCredentials([usernamePassword(
@@ -59,9 +59,9 @@ pipeline {
         }
 
         stage('Build & Push Frontend') {
-            // when {
-            //     changeset "frontend/**"
-            // }
+            when {
+                changeset "frontend/**"
+            }
             steps {
                 dir('frontend') {
                     withCredentials([usernamePassword(
@@ -115,7 +115,6 @@ pipeline {
 
                         WORKDIR="${WORKSPACE}/_gitops_tmp"
                         rm -rf "$WORKDIR"
-
                         trap 'rm -rf "$WORKDIR"' EXIT
 
                         git clone --depth 1 --branch "${GITOPS_BRANCH}" \
@@ -127,8 +126,10 @@ pipeline {
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@schedconnect.local"
 
-                        python3 - << 'PY'
-        import os, re, sys
+                        python3 - <<'PY'
+        import os
+        import re
+        import sys
         from pathlib import Path
 
         user = os.environ["DOCKER_HUB_USER"]
@@ -141,23 +142,36 @@ pipeline {
             p = Path(rel_path)
 
             if not p.exists():
-                print(f"WARN: {rel_path} introuvable", file=sys.stderr)
-                return
+                raise SystemExit(f"Manifest introuvable : {rel_path}")
 
             txt = p.read_text()
 
-            pattern = r"(image:\\s*)" + re.escape(user) + r"/" + re.escape(image_name) + r":([^\\s]+)"
-            replacement = r"\\g<1>" + user + "/" + image_name + ":" + ver
+            pattern = (
+                r"(image:\\s*)"
+                + re.escape(user)
+                + r"/"
+                + re.escape(image_name)
+                + r":[^\\s]+"
+            )
+
+            replacement = (
+                r"\\g<1>"
+                + user
+                + "/"
+                + image_name
+                + ":"
+                + ver
+            )
 
             new_txt, n = re.subn(pattern, replacement, txt)
 
             if n == 0:
                 raise SystemExit(
-                    f"Champ image {user}/{image_name} introuvable dans {rel_path}"
+                    f"Image {user}/{image_name} introuvable dans {rel_path}"
                 )
 
             p.write_text(new_txt)
-            print(f"UPDATED {rel_path} -> {ver}")
+            print(f"UPDATED: {rel_path} -> {user}/{image_name}:{ver}")
 
         bump(
             "apps/schedconnect/rollout-api.yml",
@@ -175,24 +189,14 @@ pipeline {
                         git add apps/schedconnect/
 
                         if ! git diff --cached --quiet; then
-                            git commit -m "ci(schedconnect): bump image tags to ${BUILD_NUMBER} [skip ci]"
+                            git commit -m "ci(schedconnect): update image tags to ${BUILD_NUMBER}"
                             git push origin "${GITOPS_BRANCH}"
                         else
-                            echo "Aucun changement de manifeste GitOps a pousser."
+                            echo "No GitOps manifest changes detected."
                         fi
                         '''
                     }
                 }
             }
         }
-
-    }
-
-    post {
-        always {
-            sh '''#!/bin/bash
-            rm -rf "${WORKSPACE}/_gitops_tmp"
-            '''
-        }
-    }
 }
