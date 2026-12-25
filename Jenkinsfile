@@ -126,65 +126,8 @@ pipeline {
                         git config user.name "Jenkins CI"
                         git config user.email "jenkins@schedconnect.local"
 
-                        python3 - <<'PY'
-        import os
-        import re
-        import sys
-        from pathlib import Path
-
-        user = os.environ["DOCKER_HUB_USER"]
-        ver = os.environ["BUILD_NUMBER"]
-
-        def bump(rel_path, image_name, enabled):
-            if not enabled:
-                return
-
-            p = Path(rel_path)
-
-            if not p.exists():
-                raise SystemExit(f"Manifest introuvable : {rel_path}")
-
-            txt = p.read_text()
-
-            pattern = (
-                r"(image:\\s*)"
-                + re.escape(user)
-                + r"/"
-                + re.escape(image_name)
-                + r":[^\\s]+"
-            )
-
-            replacement = (
-                r"\\g<1>"
-                + user
-                + "/"
-                + image_name
-                + ":"
-                + ver
-            )
-
-            new_txt, n = re.subn(pattern, replacement, txt)
-
-            if n == 0:
-                raise SystemExit(
-                    f"Image {user}/{image_name} introuvable dans {rel_path}"
-                )
-
-            p.write_text(new_txt)
-            print(f"UPDATED: {rel_path} -> {user}/{image_name}:{ver}")
-
-        bump(
-            "apps/schedconnect/rollout-api.yml",
-            "schedconnect-api",
-            os.environ["API_BUILT"] == "true"
-        )
-
-        bump(
-            "apps/schedconnect/rollout-front.yml",
-            "schedconnect-front",
-            os.environ["FRONT_BUILT"] == "true"
-        )
-        PY
+                        cp "${WORKSPACE}/jenkins/gitops/bump_manifests.py" .
+                        python3 bump_manifests.py
 
                         git add apps/schedconnect/
 
