@@ -28,6 +28,31 @@ pipeline {
             }
         }
 
+        stage('Backend Unit Tests') {
+            when {
+                changeset "backend/**"
+            }
+            steps {
+                sh '''#!/bin/bash
+                set -euo pipefail
+                docker run --rm \
+                    -v "${WORKSPACE}/backend:/src" \
+                    -w /src \
+                    mcr.microsoft.com/dotnet/sdk:8.0 \
+                    dotnet test edt_api.Tests/edt_api.Tests.csproj \
+                        --configuration Release \
+                        --nologo \
+                        --logger "trx;LogFileName=backend-unit-tests.trx" \
+                        --results-directory /src/TestResults
+                '''
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'backend/TestResults/**/*.trx', allowEmptyArchive: true, fingerprint: false
+                }
+            }
+        }
+
         stage('Build & Push Backend') {
             when {
                 changeset "backend/**"
@@ -56,6 +81,22 @@ pipeline {
                 script { apiBuilt = true }
             }
             
+        }
+
+        stage('Frontend Unit Tests') {
+            when {
+                changeset "frontend/**"
+            }
+            steps {
+                sh '''#!/bin/bash
+                set -euo pipefail
+                docker run --rm \
+                    -v "${WORKSPACE}/frontend:/src:ro" \
+                    -w /tmp/work \
+                    node:20-alpine \
+                    sh -c 'cp -r /src/. /tmp/work/ && rm -rf /tmp/work/node_modules /tmp/work/build && cd /tmp/work && npm install --no-audit --no-fund && CI=true npm test -- --watchAll=false --ci'
+                '''
+            }
         }
 
         stage('Build & Push Frontend') {
