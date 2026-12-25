@@ -11,54 +11,129 @@ import {
   MdOutlineHistory,
 } from "react-icons/md";
 import { FiKey as KeyRound } from "react-icons/fi";
-import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
 import nProgress from "nprogress";
 import "nprogress/nprogress.css";
 import api from "../hooks/api";
 import { can } from "../hooks/permission";
 
+import { useEffect, useMemo, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
+
+const NAV_ITEMS = [
+  { key: "Dashboard", label: "Dashboard", path: "/dashboard", group: null },
+  { key: "Enseignant", label: "Enseignants", path: "/enseignant", group: null },
+  { key: "Matiere", label: "Matières", path: "/matiere", group: null },
+  { key: "Salle", label: "Salles", path: "/salle", group: null },
+  { key: "Planning", label: "Emploi du temps", path: "/planning", group: null },
+  {
+    key: "Notifications",
+    label: "Notifications",
+    path: "/notifications",
+    group: null,
+  },
+  {
+    key: "Disponibilite",
+    label: "Disponibilité",
+    path: "/statistique/disponibilite",
+    group: "stats",
+  },
+  {
+    key: "Heures",
+    label: "Heures enseignants",
+    path: "/statistique/heures-enseignants",
+    group: "stats",
+  },
+  { key: "Profile", label: "Profil", path: "/profile", group: null },
+  { key: "users", label: "Utilisateurs", path: "/users", group: null },
+  { key: "audit", label: "Audit", path: "/audit", group: null },
+  { key: "corbeille", label: "Corbeille", path: "/corbeille", group: null },
+  {
+    key: "ParamProfile",
+    label: "Profil",
+    path: "/parametre/profile",
+    group: "settings",
+  },
+  {
+    key: "Curcus",
+    label: "Cursus",
+    path: "/parametre/curcus",
+    group: "settings",
+  },
+  {
+    key: "adminMessages",
+    label: "Messages",
+    path: "/admin/messages",
+    group: null,
+  },
+  { key: "annonces", label: "Annonces", path: "/annonces", group: null },
+  {
+    key: "codesAcces",
+    label: "Codes d’accès",
+    path: "/codes-acces",
+    group: null,
+  },
+];
+
+const LAST_ROUTE_KEY = "schedconnect:lastRoute";
+
 const Navbar = ({ isOpen, onClose }) => {
+  const { pathname } = useLocation();
+  const navigate = useNavigate();
+
+  const [role, setRole] = useState("");
   const [openStats, setOpenStats] = useState(false);
   const [openSettings, setOpenSettings] = useState(false);
 
-  // Récupération de l'état actif initial depuis le localStorage si disponible
-  const [active, setActive] = useState(() => {
-    return localStorage.getItem("menuActive") || "Dashboard";
-  });
+  const currentItem = useMemo(() => {
+    const sorted = [...NAV_ITEMS].sort((a, b) => b.path.length - a.path.length);
+    return (
+      sorted.find(
+        (item) =>
+          pathname === item.path || pathname.startsWith(`${item.path}/`),
+      ) || NAV_ITEMS[0]
+    );
+  }, [pathname]);
 
-  const navigate = useNavigate();
-  const [currentPage, setCurrentPage] = useState("Dashboard");
-  const [role, setRole] = useState("");
+  const active = currentItem.key;
 
+  // Charger le rôle une seule fois au montage
   useEffect(() => {
-    document.title = `SchedConnect | ${currentPage}`;
+    let mounted = true;
     api
       .get("/user/profile")
       .then((rep) => {
-        if (rep.data.userRole === "Responsable_planning") {
-          setRole("secretary");
-        } else if (rep.data.userRole === "Admin") {
-          setRole("admin");
-        } else {
-          setRole("");
-        }
+        if (!mounted) return;
+        const userRole = rep.data?.userRole;
+        if (userRole === "Responsable_planning") setRole("secretary");
+        else if (userRole === "Admin") setRole("admin");
+        else setRole("");
       })
       .catch(() => {
-        setRole("");
+        if (mounted) setRole("");
       });
-  }, [currentPage]);
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
-  const menuClick = (menu, path) => {
-    setActive(menu);
-    localStorage.setItem("menuActive", menu);
+  // Synchroniser le titre, la dernière route et l'ouverture des accordéons
+  useEffect(() => {
+    document.title = `SchedConnect | ${currentItem.label}`;
+    if (pathname !== "/" && pathname !== "/login") {
+      localStorage.setItem(LAST_ROUTE_KEY, pathname);
+      localStorage.setItem("menuActive", currentItem.key);
+    }
+    if (currentItem.group === "stats") setOpenStats(true);
+    if (currentItem.group === "settings") setOpenSettings(true);
+  }, [pathname, currentItem]);
+
+  const menuClick = (_menu, path) => {
+    if (onClose) onClose();
+    if (path === pathname) return;
+
     nProgress.start();
-    setCurrentPage(menu);
-    if (onClose) onClose(); // Ferme le menu sur mobile après clic
-    setTimeout(() => {
-      nProgress.done();
-      navigate(path);
-    }, 500);
+    navigate(path);
+    requestAnimationFrame(() => setTimeout(() => nProgress.done(), 200));
   };
 
   return (
@@ -83,7 +158,7 @@ const Navbar = ({ isOpen, onClose }) => {
         <div className="h-full px-4 py-6 overflow-y-auto flex flex-col justify-between bg-ift-primary">
           <nav className="space-y-6">
             {/* Logo / En-tête de la Sidebar */}
-            <div className="px-3 pt-2 pb-4 border-b border-ift-secondary flex items-center justify-center">
+            <div className="px-3 pt-2 pb-4 border-b border-ift-secondary/40 flex items-center justify-center">
               <span className="text-3xl font-extrabold tracking-tight text-ift-white">
                 Sched<span className="text-ift-secondary">Connect</span>
               </span>
@@ -91,22 +166,26 @@ const Navbar = ({ isOpen, onClose }) => {
 
             {/* Section Accueil */}
             <div>
-              <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+              <h4 className="text-[11px] font-bold px-3 text-white/50 uppercase tracking-wider mb-2">
                 Accueil
               </h4>
               <ul className="space-y-1">
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Dashboard", "/dashboard")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl
-                        font-semibold text-sm transition-all ${
-                          active === "Dashboard"
-                            ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                            : "text-white/70 hover:bg-white/10 hover:text-white"
-                        }`}
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
+                      active === "Dashboard"
+                        ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
+                    }`}
                   >
                     <MdAnalytics
-                      className={`w-5 h-5 ${active === "Dashboard" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Dashboard"
+                          ? "text-ift-white"
+                          : "text-white/70"
+                      }`}
                     />
                     Dashboard
                   </button>
@@ -116,82 +195,108 @@ const Navbar = ({ isOpen, onClose }) => {
 
             {/* Section Gestion */}
             <div>
-              <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+              <h4 className="text-[11px] font-bold px-3 text-white/50 uppercase tracking-wider mb-2">
                 Gestion
               </h4>
               <ul className="space-y-1">
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Enseignant", "/enseignant")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                       active === "Enseignant"
                         ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                     }`}
                   >
                     <MdGroup
-                      className={`w-5 h-5 ${active === "Enseignant" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Enseignant"
+                          ? "text-ift-white"
+                          : "text-white/70"
+                      }`}
                     />
                     Enseignants
                   </button>
                 </li>
+
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Matiere", "/matiere")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                       active === "Matiere"
                         ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                     }`}
                   >
                     <MdMenuBook
-                      className={`w-5 h-5 ${active === "Matiere" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Matiere"
+                          ? "text-ift-white"
+                          : "text-white/70"
+                      }`}
                     />
                     Matières
                   </button>
                 </li>
+
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Salle", "/salle")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                       active === "Salle"
                         ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                     }`}
                   >
                     <MdMeetingRoom
-                      className={`w-5 h-5 ${active === "Salle" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Salle" ? "text-ift-white" : "text-white/70"
+                      }`}
                     />
                     Salles
                   </button>
                 </li>
+
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Planning", "/planning")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                       active === "Planning"
                         ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                     }`}
                   >
                     <FiCalendar
-                      className={`w-5 h-5 ${active === "Planning" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Planning"
+                          ? "text-ift-white"
+                          : "text-white/70"
+                      }`}
                     />
                     Emploi du temps
                   </button>
                 </li>
 
                 <li>
-                  <button type="button"
+                  <button
+                    type="button"
                     onClick={() => menuClick("Notifications", "/notifications")}
-                    className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                    className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                       active === "Notifications"
                         ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
-                        : "text-white/70 hover:bg-white/10 hover:text-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                     }`}
                   >
                     <FiBell
-                      className={`w-5 h-5 ${active === "Notifications" ? "text-ift-white" : "text-white/70"}`}
+                      className={`w-5 h-5 shrink-0 ${
+                        active === "Notifications"
+                          ? "text-ift-white"
+                          : "text-white/70"
+                      }`}
                     />
                     Notifications
                   </button>
@@ -200,51 +305,58 @@ const Navbar = ({ isOpen, onClose }) => {
                 {/* Menu Statistiques avec Accordéon */}
                 <li>
                   <button
+                    type="button"
                     onClick={() => setOpenStats(!openStats)}
-                    className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-all cursor-pointer"
+                    className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
+                      active === "Disponibilite" || active === "Heures"
+                        ? "bg-white/10 text-ift-white"
+                        : "text-white/70 hover:bg-white/10 hover:text-ift-white"
+                    }`}
                   >
                     <div className="flex items-center gap-3">
-                      <MdBarChart className="w-5 h-5 text-white/70" />
+                      <MdBarChart className="w-5 h-5 shrink-0 text-white/70" />
                       <span>Statistiques</span>
                     </div>
                     <MdExpandMore
-                      className={`w-4 h-4 text-slate-400 transform transition-transform duration-200 ${
+                      className={`w-4 h-4 text-white/70 transform transition-transform duration-200 ${
                         openStats ? "rotate-180" : "rotate-0"
                       }`}
                     />
                   </button>
 
                   {openStats && (
-                    <ul className="ml-9 mt-1 space-y-1 text-sm border-l-2 border-slate-800 pl-3">
+                    <ul className="ml-6 mt-1 space-y-1 text-sm border-l-2 border-white/15 pl-3">
                       <li>
-                        <button type="button"
+                        <button
+                          type="button"
                           onClick={() =>
                             menuClick(
                               "Disponibilite",
                               "/statistique/disponibilite",
                             )
                           }
-                          className={`block py-1.5 px-2 rounded-lg font-medium transition-colors ${
+                          className={`w-full text-left block py-2 px-3 rounded-xl font-medium transition-all cursor-pointer ${
                             active === "Disponibilite"
-                              ? "text-ift-primary font-bold"
-                              : "text-slate-400 hover:text-slate-200"
+                              ? "bg-ift-secondary text-ift-white font-semibold shadow-md shadow-amber-500/20"
+                              : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                           }`}
                         >
                           Disponibilité
                         </button>
                       </li>
                       <li>
-                        <button type="button"
+                        <button
+                          type="button"
                           onClick={() =>
                             menuClick(
                               "Heures",
                               "/statistique/heures-enseignants",
                             )
                           }
-                          className={`block py-1.5 px-2 rounded-lg font-medium transition-colors ${
+                          className={`w-full text-left block py-2 px-3 rounded-xl font-medium transition-all cursor-pointer ${
                             active === "Heures"
-                              ? "text-ift-primary font-bold"
-                              : "text-slate-400 hover:text-slate-200"
+                              ? "bg-ift-secondary text-ift-white font-semibold shadow-md shadow-amber-500/20"
+                              : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                           }`}
                         >
                           Heures enseignants
@@ -256,16 +368,21 @@ const Navbar = ({ isOpen, onClose }) => {
 
                 {can(role, "profil") && (
                   <li>
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() => menuClick("Profile", "/profile")}
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                         active === "Profile"
-                          ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                          ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                          : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                       }`}
                     >
                       <FiUser
-                        className={`w-5 h-5 ${active === "Profile" ? "text-white" : "text-white/70"}`}
+                        className={`w-5 h-5 shrink-0 ${
+                          active === "Profile"
+                            ? "text-ift-white"
+                            : "text-white/70"
+                        }`}
                       />
                       Profil
                     </button>
@@ -277,21 +394,26 @@ const Navbar = ({ isOpen, onClose }) => {
             {/* Section Administration */}
             {can(role, "user") && (
               <div>
-                <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+                <h4 className="text-[11px] font-bold px-3 text-white/50 uppercase tracking-wider mb-2">
                   Administration
                 </h4>
                 <ul className="space-y-1">
                   <li>
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() => menuClick("users", "/users")}
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                         active === "users"
-                          ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                          ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                          : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                       }`}
                     >
                       <MdPerson
-                        className={`w-5 h-5 ${active === "users" ? "text-white" : "text-white/70"}`}
+                        className={`w-5 h-5 shrink-0 ${
+                          active === "users"
+                            ? "text-ift-white"
+                            : "text-white/70"
+                        }`}
                       />
                       Utilisateurs
                     </button>
@@ -299,16 +421,21 @@ const Navbar = ({ isOpen, onClose }) => {
 
                   {can(role, "audit") && (
                     <li>
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => menuClick("audit", "/audit")}
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                           active === "audit"
-                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                            ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                         }`}
                       >
                         <MdOutlineHistory
-                          className={`w-5 h-5 ${active === "audit" ? "text-white" : "text-white/70"}`}
+                          className={`w-5 h-5 shrink-0 ${
+                            active === "audit"
+                              ? "text-ift-white"
+                              : "text-white/70"
+                          }`}
                         />
                         Audit
                       </button>
@@ -317,63 +444,76 @@ const Navbar = ({ isOpen, onClose }) => {
 
                   {can(role, "corbeille") && (
                     <li>
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => menuClick("corbeille", "/corbeille")}
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                           active === "corbeille"
-                            ? "bg-blue-600 text-white shadow-md shadow-blue-600/30"
-                            : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
+                            ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                         }`}
                       >
                         <MdOutlineHistory
-                          className={`w-5 h-5 ${active === "corbeille" ? "text-ift-primary" : "text-white/70"}`}
+                          className={`w-5 h-5 shrink-0 ${
+                            active === "corbeille"
+                              ? "text-ift-white"
+                              : "text-white/70"
+                          }`}
                         />
                         Corbeille
                       </button>
                     </li>
                   )}
 
+                  {/* Menu Paramètres avec Accordéon */}
                   <li>
                     <button
+                      type="button"
                       onClick={() => setOpenSettings(!openSettings)}
-                      className="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm text-slate-400 hover:bg-slate-800/60 hover:text-slate-200 transition-all cursor-pointer"
+                      className={`w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
+                        active === "ParamProfile" || active === "Curcus"
+                          ? "bg-white/10 text-ift-white"
+                          : "text-white/70 hover:bg-white/10 hover:text-ift-white"
+                      }`}
                     >
                       <div className="flex items-center gap-3">
-                        <MdSettings className="w-5 h-5 text-slate-400" />
+                        <MdSettings className="w-5 h-5 shrink-0 text-white/70" />
                         <span>Paramètres</span>
                       </div>
                       <MdExpandMore
-                        className={`w-4 h-4 text-slate-400 transform transition-transform duration-200 ${
+                        className={`w-4 h-4 text-white/70 transform transition-transform duration-200 ${
                           openSettings ? "rotate-180" : "rotate-0"
                         }`}
                       />
                     </button>
 
                     {openSettings && (
-                      <ul className="ml-9 mt-1 space-y-1 text-sm border-l-2 border-slate-800 pl-3">
+                      <ul className="ml-6 mt-1 space-y-1 text-sm border-l-2 border-white/15 pl-3">
                         <li>
-                          <button type="button"
+                          <button
+                            type="button"
                             onClick={() =>
                               menuClick("ParamProfile", "/parametre/profile")
                             }
-                            className={`block py-1.5 px-2 rounded-lg font-medium transition-colors ${
+                            className={`w-full text-left block py-2 px-3 rounded-xl font-medium transition-all cursor-pointer ${
                               active === "ParamProfile"
-                                ? "text-blue-400 font-bold"
-                                : "text-slate-400 hover:text-slate-200"
+                                ? "bg-ift-secondary text-ift-white font-semibold shadow-md shadow-amber-500/20"
+                                : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                             }`}
                           >
                             Profil
                           </button>
                         </li>
                         <li>
-                          <button type="button"
+                          <button
+                            type="button"
                             onClick={() =>
                               menuClick("Curcus", "/parametre/curcus")
                             }
-                            className={`block py-1.5 px-2 rounded-lg font-medium transition-colors ${
+                            className={`w-full text-left block py-2 px-3 rounded-xl font-medium transition-all cursor-pointer ${
                               active === "Curcus"
-                                ? "text-blue-400 font-bold"
-                                : "text-slate-400 hover:text-slate-200"
+                                ? "bg-ift-secondary text-ift-white font-semibold shadow-md shadow-amber-500/20"
+                                : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                             }`}
                           >
                             Cursus
@@ -389,23 +529,28 @@ const Navbar = ({ isOpen, onClose }) => {
             {/* Section Messagerie */}
             {can(role, "messages") && (
               <div>
-                <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+                <h4 className="text-[11px] font-bold px-3 text-white/50 uppercase tracking-wider mb-2">
                   Messagerie
                 </h4>
                 <ul className="space-y-1">
                   <li>
-                    <button type="button"
+                    <button
+                      type="button"
                       onClick={() =>
                         menuClick("adminMessages", "/admin/messages")
                       }
-                      className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
+                      className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
                         active === "adminMessages"
-                          ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                          : "text-white/70 hover:bg-white/10 hover:text-white"
+                          ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                          : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                       }`}
                     >
                       <FiMail
-                        className={`w-5 h-5 ${active === "adminMessages" ? "text-white" : "text-white/70"}`}
+                        className={`w-5 h-5 shrink-0 ${
+                          active === "adminMessages"
+                            ? "text-ift-white"
+                            : "text-white/70"
+                        }`}
                       />
                       Messages
                     </button>
@@ -417,37 +562,51 @@ const Navbar = ({ isOpen, onClose }) => {
             {/* Section Publishing (Annonces & Codes d'accès) */}
             {(can(role, "annonces") || can(role, "accessCodes")) && (
               <div>
-                <h4 className="text-[11px] font-bold px-3 text-slate-400 uppercase tracking-wider mb-2">
+                <h4 className="text-[11px] font-bold px-3 text-white/50 uppercase tracking-wider mb-2">
                   Publishing
                 </h4>
                 <ul className="space-y-1">
                   {can(role, "annonces") && (
                     <li>
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => menuClick("annonces", "/annonces")}
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
-                          active === "Annonces"
-                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
+                          active === "annonces"
+                            ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                         }`}
                       >
-                        <FiMail className={`w-5 h-5 ${active === "Annonces" ? "text-white" : "text-white/70"}`} />
+                        <FiMail
+                          className={`w-5 h-5 shrink-0 ${
+                            active === "annonces"
+                              ? "text-ift-white"
+                              : "text-white/70"
+                          }`}
+                        />
                         Annonces
                       </button>
                     </li>
                   )}
                   {can(role, "accessCodes") && (
                     <li>
-                      <button type="button"
+                      <button
+                        type="button"
                         onClick={() => menuClick("codesAcces", "/codes-acces")}
-                        className={`flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm transition-all ${
-                          active === "CodesAcces"
-                            ? "bg-ift-secondary text-ift-primary shadow-md shadow-amber-500/20"
-                            : "text-white/70 hover:bg-white/10 hover:text-white"
+                        className={`w-full flex items-center gap-3 px-3.5 py-2.5 rounded-xl font-semibold text-sm text-left transition-all cursor-pointer ${
+                          active === "codesAcces"
+                            ? "bg-ift-secondary text-ift-white shadow-md shadow-amber-500/20"
+                            : "text-white/70 hover:bg-white/10 hover:text-ift-white"
                         }`}
                       >
-                        <KeyRound className={`w-5 h-5 ${active === "CodesAcces" ? "text-white" : "text-white/70"}`} />
-                        Codes d’accès portail
+                        <KeyRound
+                          className={`w-5 h-5 shrink-0 ${
+                            active === "codesAcces"
+                              ? "text-ift-white"
+                              : "text-white/70"
+                          }`}
+                        />
+                        Codes d’accès
                       </button>
                     </li>
                   )}

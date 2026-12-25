@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { FiBell, FiBellRing, FiX, FiLink, FiChevronRight } from "react-icons/fi";
+import { FiBell, FiX, FiLink, FiChevronRight } from "react-icons/fi";
 import { useNotifications } from "../../hooks/useNotifications";
 import { usePushSubscription } from "../../hooks/usePushSubscription";
 import { Link } from "react-router-dom";
