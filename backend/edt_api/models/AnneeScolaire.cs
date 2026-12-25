@@ -14,7 +14,7 @@ public class AnneeScolaire
     [Column(TypeName = "varchar(4)")]
     public string dateFinAnnee {get;set;} = string.Empty;
     [Column(TypeName = "varchar(10)")]
-    public string status {get;set;}
+    public string status { get; set; } = string.Empty;
     
     public ICollection<Edt> edts { get; set; } = new List<Edt>();
     public bool IsDeleted { get; set; } = false;

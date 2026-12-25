@@ -10,8 +10,8 @@ public class CalendrierAcademique
     public int idCal{get;set;}
     public DateOnly dateDebut{get;set;}
     public DateOnly dateFin{get;set;}
-    public string typeCal{get;set;}
-    public string descriptionCal{get;set;}
+    public string typeCal { get; set; } = string.Empty;
+    public string descriptionCal { get; set; } = string.Empty;
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
     

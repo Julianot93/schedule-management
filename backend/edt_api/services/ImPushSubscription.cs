@@ -99,6 +99,8 @@ public class ImPushSubscription : IPushSubscription
 
         var hasMention = mentionIds != null && mentionIds.Any();
         var hasNiveau = niveauIds != null && niveauIds.Any();
+        var mentionList = mentionIds ?? Enumerable.Empty<int>();
+        var niveauList = niveauIds ?? Enumerable.Empty<int>();
 
         if (hasMention || hasNiveau)
         {
@@ -107,16 +109,16 @@ public class ImPushSubscription : IPushSubscription
             if (hasMention && hasNiveau)
             {
                 query = query.Where(p =>
-                    (p.mentionId != null && mentionIds.Contains(p.mentionId.Value)) ||
-                    (p.niveauId != null && niveauIds.Contains(p.niveauId.Value)));
+                    (p.mentionId != null && mentionList.Contains(p.mentionId.Value)) ||
+                    (p.niveauId != null && niveauList.Contains(p.niveauId.Value)));
             }
             else if (hasMention)
             {
-                query = query.Where(p => p.mentionId != null && mentionIds.Contains(p.mentionId.Value));
+                query = query.Where(p => p.mentionId != null && mentionList.Contains(p.mentionId.Value));
             }
             else
             {
-                query = query.Where(p => p.niveauId != null && niveauIds.Contains(p.niveauId.Value));
+                query = query.Where(p => p.niveauId != null && niveauList.Contains(p.niveauId.Value));
             }
         }
 

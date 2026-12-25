@@ -12,12 +12,12 @@ public interface IUtilisateur
     Task<IEnumerable<EnseignantInfoDto>> getInfoTeacherAsync(string id);
     Utilisateur? GetUtilisateurById(string id);
     Task<IEnumerable<UserDto>> getByIdAsync(string id, string role);
-    Task<AuthDto> getUserConnected(LoginDto dto);
+    Task<AuthDto?> getUserConnected(LoginDto dto);
     Task<ResponsableDto> createAsync(CreateResponsableDto dto);
     Task<bool> createUserAsync(CreateUserDto dto);
     Task<EnseignantDto> addAsync(CreateEnseignantDto dto);
     Task<bool> importEnseignant(List<CreateEnseignantDto> enseignants);
-    Task<EnseignantDto> registerAsync(RegisterEnseignantDto dto);
+    Task<EnseignantDto?> registerAsync(RegisterEnseignantDto dto);
     Task<bool> checkEmailResponsable(string email);
     Task<VerifyEmailResultDto> verifyEmailForActivationAsync(string email);
     Task<bool> resetPasswordAsync(string email, string password);

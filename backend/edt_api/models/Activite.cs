@@ -14,11 +14,11 @@ public class Activite
     public DateTime created_at { get; set; }
     public DateTime updated_at { get; set; }
     
-    public string matiereId { get; set; }
-    public Matiere matiere { get; set; }
+    public string matiereId { get; set; } = string.Empty;
+    public Matiere matiere { get; set; } = null!;
     
-    public string enseignantId { get; set; }
-    public Enseignant enseignant{get;set;}
+    public string enseignantId { get; set; } = string.Empty;
+    public Enseignant enseignant { get; set; } = null!;
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
 }

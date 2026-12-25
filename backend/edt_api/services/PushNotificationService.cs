@@ -16,7 +16,7 @@ public class VapidSettings
 public interface IPushNotificationService
 {
     Task SendToSubscriptionAsync(PushSubscription subscription, string titre, string contenu, string? lien = null);
-    Task SendToUserAsync(string utilisateurId, string titre, string contenu, string? lien = null, IEnumerable<PushSubscription>? subscriptions = null);
+    Task SendToUserAsync(string? utilisateurId, string titre, string contenu, string? lien = null, IEnumerable<PushSubscription>? subscriptions = null);
     string GetPublicKey();
 }
 
@@ -73,7 +73,7 @@ public class PushNotificationService : IPushNotificationService
         }
     }
 
-    public async Task SendToUserAsync(string utilisateurId, string titre, string contenu, string? lien = null, IEnumerable<PushSubscription>? subscriptions = null)
+    public async Task SendToUserAsync(string? utilisateurId, string titre, string contenu, string? lien = null, IEnumerable<PushSubscription>? subscriptions = null)
     {
         var subs = subscriptions ?? await _db.PushSubscriptions
             .AsNoTracking()

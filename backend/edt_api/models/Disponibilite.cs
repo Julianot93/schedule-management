@@ -12,9 +12,9 @@ public class Disponibilite
     public TimeOnly hDeb{get; set;}
     public TimeOnly hFin{get; set;}
     [Column(TypeName = "varchar(15)")]
-    public string semaine { get; set; }
-    public string enseignantId {get; set;}
-    public Enseignant enseignant{get; set;}
+    public string semaine { get; set; } = string.Empty;
+    public string enseignantId {get; set;} = string.Empty;
+    public Enseignant enseignant { get; set; } = null!;
     public bool IsDeleted { get; set; } = false;
     public DateTime? DeletedAt { get; set; }
 }

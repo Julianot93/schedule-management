@@ -61,6 +61,7 @@ public class UtilisateurController : ControllerBase
     public IActionResult GetProfile()
     {
         var id = User.FindFirst("userId")?.Value;
+        if (id == null) return Unauthorized();
         var user = _service.GetUtilisateurById(id);
         if (user == null) return Unauthorized();
         string role = user switch

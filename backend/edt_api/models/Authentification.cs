@@ -22,5 +22,5 @@ public class Authentification
     public string? username {get; set;} = string.Empty;
 
     public string utilisateurId { get; set; } = null!;
-    public Utilisateur utilisateur{get;set;}
+    public Utilisateur utilisateur { get; set; } = null!;
 }

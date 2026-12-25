@@ -108,7 +108,6 @@ public class ImUtilisateur : IUtilisateur
     public async Task<IEnumerable<UserDto>> getByIdAsync(string id, string role)
     {
         var res = await _db.Utilisateurs.Include(a => a.Authentifications).Where(e=> e.idUt == id && e.role == role).ToListAsync();
-        if (res == null) return null;
         return _mapper.Map<IEnumerable<UserDto>>(res);
     }
     
@@ -117,7 +116,7 @@ public class ImUtilisateur : IUtilisateur
         return _db.Utilisateurs.FirstOrDefault(u => u.idUt == id);
     }
 
-    public async Task<AuthDto> getUserConnected(LoginDto dto)
+    public async Task<AuthDto?> getUserConnected(LoginDto dto)
     {
         var res = await _db.Authentifications
             .Where(e => e.email == dto.email)
@@ -150,7 +149,8 @@ public class ImUtilisateur : IUtilisateur
             new Claim("role", role)
         };
         
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
+        var jwtKey = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is required");
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(
@@ -486,17 +486,18 @@ public async Task<bool> sendVerificationCodeAsync(string email)
     private const int MaxFailedAttempts = 5;
     private static string FailedAttemptsKey(string email) => $"verify-failed:{email.Trim().ToLower()}";
 
-    private async Task<bool> IsLockedOutAsync(string email)
+    private Task<bool> IsLockedOutAsync(string email)
     {
         var attempts = _cache.Get<int>(FailedAttemptsKey(email));
-        return attempts >= MaxFailedAttempts;
+        return Task.FromResult(attempts >= MaxFailedAttempts);
     }
 
-    private async Task IncrementFailedAttemptsAsync(string email)
+    private Task IncrementFailedAttemptsAsync(string email)
     {
         var key = FailedAttemptsKey(email);
         var attempts = _cache.Get<int>(key);
         _cache.Set(key, attempts + 1, TimeSpan.FromMinutes(15));
+        return Task.CompletedTask;
     }
 
     public async Task<bool> updateAsync(string id, UpdateResponsableDto dto)
@@ -852,7 +853,8 @@ public async Task<bool> sendVerificationCodeAsync(string email)
             new Claim("role", "Enseignant")
         };
 
-        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(_config["Jwt:Key"]));
+        var jwtKey = _config["Jwt:Key"] ?? throw new InvalidOperationException("Jwt:Key is required");
+        var key = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtKey));
         var creds = new SigningCredentials(key, SecurityAlgorithms.HmacSha256);
 
         var token = new JwtSecurityToken(

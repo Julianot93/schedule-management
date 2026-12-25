@@ -152,7 +152,7 @@ public class ImEdt : IEdt
         return conflit;
     }
 
-    public async Task<string> GetConflictMessageAsync(CreateEdtDto dto)
+    public async Task<string?> GetConflictMessageAsync(CreateEdtDto dto)
     {
         bool verifierEnseignant = string.Equals(
             dto.type,
@@ -263,8 +263,8 @@ public class ImEdt : IEdt
         }
 
         // Cibler les étudiants par mention/niveau de l'EDT
-        var edtMentionIds = new List<int?>() { edt.mentionId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
-        var edtNiveauIds = new List<int?>() { edt.niveauId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+        var edtMentionIds = new List<int?>() { edt.mentionId }.Where(i => i.HasValue).Select(i => i.GetValueOrDefault()).ToList();
+        var edtNiveauIds = new List<int?>() { edt.niveauId }.Where(i => i.HasValue).Select(i => i.GetValueOrDefault()).ToList();
 
         if (edtMentionIds.Any() || edtNiveauIds.Any())
         {
@@ -417,8 +417,8 @@ public class ImEdt : IEdt
         }
 
         // Cibler les étudiants par mention/niveau de l'EDT
-        var edtMentionIdsUpd = new List<int?>() { res.mentionId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
-        var edtNiveauIdsUpd = new List<int?>() { res.niveauId }.Where(i => i.HasValue).Select(i => i.Value).ToList();
+        var edtMentionIdsUpd = new List<int?>() { res.mentionId }.Where(i => i.HasValue).Select(i => i.GetValueOrDefault()).ToList();
+        var edtNiveauIdsUpd = new List<int?>() { res.niveauId }.Where(i => i.HasValue).Select(i => i.GetValueOrDefault()).ToList();
 
         if (edtMentionIdsUpd.Any() || edtNiveauIdsUpd.Any())
         {

@@ -9,9 +9,9 @@ public class Message
     [Column(TypeName = "varchar(36)")]
     public string idMes {get;set;} = Guid.NewGuid().ToString();
     public DateTime dateMes {get;set;}
-    public string texte {get;set;}
+    public string texte { get; set; } = string.Empty;
     [Column(TypeName = "varchar(20)")]
-    public string statusMes {get;set;}
+    public string statusMes { get; set; } = string.Empty;
     
     [Column(TypeName = "varchar(20)")]
     public string type { get; set; } = "general"; // "general", "cancellation"
